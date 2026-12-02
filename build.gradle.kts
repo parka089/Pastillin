@@ -29,5 +29,10 @@ dependencies {
     implementation(libs.logback)
     implementation(libs.kotlinx.serialization.json)
 
+    implementation(libs.exposed.core)
+    implementation(libs.exposed.jdbc)
+    implementation(libs.hikaricp)
+    implementation(libs.mysql.connector)
+
     testImplementation(libs.kotlin.testJunit)
 }

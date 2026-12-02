@@ -2,6 +2,8 @@
 
 package com.example.pastillin.backend
 
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -22,6 +24,15 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.jetbrains.exposed.sql.Database
+import org.jetbrains.exposed.sql.SchemaUtils
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.Table
+import org.jetbrains.exposed.sql.deleteWhere
+import org.jetbrains.exposed.sql.insert
+import org.jetbrains.exposed.sql.selectAll
+import org.jetbrains.exposed.sql.transactions.transaction
+import java.net.URI
 
 @Serializable
 data class ServerUser(
@@ -76,7 +87,37 @@ data class ServerAuthResponse(
     val errorMessage: String? = null
 )
 
-// In-Memory & JSON Server Database
+// --- EXPOSED TABLES FOR MYSQL ---
+object UsersTable : Table("users") {
+    val id = varchar("id", 64)
+    val username = varchar("username", 64).uniqueIndex()
+    val passwordHash = varchar("password_hash", 255)
+    val fullName = varchar("full_name", 255)
+    val age = varchar("age", 32).default("")
+    val bloodType = varchar("blood_type", 32).default("")
+    val allergies = text("allergies")
+    val medicalConditions = text("medical_conditions")
+    val emergencyContact = varchar("emergency_contact", 255).default("")
+
+    override val primaryKey = PrimaryKey(id)
+}
+
+object MedicationsTable : Table("medications") {
+    val id = varchar("id", 64)
+    val name = varchar("name", 255)
+    val dose = varchar("dose", 255)
+    val scheduleTime = varchar("schedule_time", 100)
+    val frequencyHours = varchar("frequency_hours", 100).default("Cada 8 horas")
+    val durationDays = varchar("duration_days", 100).default("7 Días")
+    val imageEmoji = varchar("image_emoji", 32).default("💊")
+    val photoCaptured = bool("photo_captured").default(true)
+    val instructions = text("instructions")
+    val nextDoseTime = varchar("next_dose_time", 100).default("Hoy, 08:00 PM")
+
+    override val primaryKey = PrimaryKey(id)
+}
+
+// In-Memory Fallback & Seeding Database
 object BackendUserDatabase {
     val usersJsonContent = """
         [
@@ -105,9 +146,262 @@ object BackendUserDatabase {
     )
 }
 
+// Database Manager supporting Railway MySQL environment variables
+object DatabaseFactory {
+    var isDatabaseConnected: Boolean = false
+        private set
+
+    fun init() {
+        try {
+            val (jdbcUrl, user, password) = resolveDbCredentials()
+            println("🔌 Intentando conectar a MySQL en: $jdbcUrl (usuario: $user)...")
+
+            val config = HikariConfig().apply {
+                driverClassName = "com.mysql.cj.jdbc.Driver"
+                this.jdbcUrl = jdbcUrl
+                username = user
+                this.password = password
+                maximumPoolSize = 5
+                isAutoCommit = false
+                transactionIsolation = "TRANSACTION_REPEATABLE_READ"
+                validate()
+            }
+
+            val dataSource = HikariDataSource(config)
+            Database.connect(dataSource)
+
+            transaction {
+                SchemaUtils.create(UsersTable, MedicationsTable)
+                seedInitialDataIfEmpty()
+            }
+
+            isDatabaseConnected = true
+            println("✅ Conexión a MySQL en Railway establecida con éxito!")
+        } catch (e: Exception) {
+            println("⚠️ No se pudo conectar a la base de datos MySQL (${e.message}). Se utilizará el almacenamiento en memoria de respaldo.")
+            isDatabaseConnected = false
+        }
+    }
+
+    private fun seedInitialDataIfEmpty() {
+        if (UsersTable.selectAll().count() == 0L) {
+            BackendUserDatabase.usersList.forEach { u ->
+                UsersTable.insert { row ->
+                    row[id] = u.id
+                    row[username] = u.username
+                    row[passwordHash] = u.passwordHash
+                    row[fullName] = u.fullName
+                    row[age] = u.age
+                    row[bloodType] = u.bloodType
+                    row[allergies] = u.allergies
+                    row[medicalConditions] = u.medicalConditions
+                    row[emergencyContact] = u.emergencyContact
+                }
+            }
+        }
+        if (MedicationsTable.selectAll().count() == 0L) {
+            BackendUserDatabase.medicationsList.forEach { m ->
+                MedicationsTable.insert { row ->
+                    row[id] = m.id
+                    row[name] = m.name
+                    row[dose] = m.dose
+                    row[scheduleTime] = m.scheduleTime
+                    row[frequencyHours] = m.frequencyHours
+                    row[durationDays] = m.durationDays
+                    row[imageEmoji] = m.imageEmoji
+                    row[photoCaptured] = m.photoCaptured
+                    row[instructions] = m.instructions
+                    row[nextDoseTime] = m.nextDoseTime
+                }
+            }
+        }
+    }
+
+    private fun resolveDbCredentials(): Triple<String, String, String> {
+        val rawUrl = System.getenv("MYSQL_URL")
+            ?: System.getenv("MYSQLPRIVATE_URL")
+            ?: System.getenv("DATABASE_URL")
+
+        if (!rawUrl.isNullOrBlank()) {
+            if (rawUrl.startsWith("jdbc:")) {
+                val u = System.getenv("MYSQLUSER") ?: System.getenv("MYSQL_USER") ?: "root"
+                val p = System.getenv("MYSQLPASSWORD") ?: System.getenv("MYSQL_PASSWORD") ?: ""
+                return Triple(rawUrl, u, p)
+            }
+            if (rawUrl.startsWith("mysql://")) {
+                try {
+                    val uri = URI(rawUrl)
+                    val userInfo = uri.userInfo?.split(":") ?: listOf("", "")
+                    val dbUser = userInfo.getOrNull(0) ?: "root"
+                    val dbPass = userInfo.getOrNull(1) ?: ""
+                    val host = uri.host ?: "localhost"
+                    val port = if (uri.port != -1) uri.port else 3306
+                    val dbName = uri.path?.removePrefix("/") ?: "railway"
+                    val jdbcUrl = "jdbc:mysql://$host:$port/$dbName?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8"
+                    return Triple(jdbcUrl, dbUser, dbPass)
+                } catch (e: Exception) {
+                    println("⚠️ Error parseando MYSQL_URL ($rawUrl): ${e.message}")
+                }
+            }
+        }
+
+        val host = System.getenv("MYSQLHOST") ?: System.getenv("MYSQL_HOST") ?: "localhost"
+        val port = System.getenv("MYSQLPORT") ?: System.getenv("MYSQL_PORT") ?: "3306"
+        val database = System.getenv("MYSQLDATABASE") ?: System.getenv("MYSQL_DATABASE") ?: "railway"
+        val user = System.getenv("MYSQLUSER") ?: System.getenv("MYSQL_USER") ?: "root"
+        val password = System.getenv("MYSQLPASSWORD") ?: System.getenv("MYSQL_PASSWORD") ?: ""
+
+        val jdbcUrl = "jdbc:mysql://$host:$port/$database?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8"
+        return Triple(jdbcUrl, user, password)
+    }
+
+    fun getAllUsers(): List<ServerUser> {
+        if (!isDatabaseConnected) return BackendUserDatabase.usersList
+        return try {
+            transaction {
+                UsersTable.selectAll().map { row ->
+                    ServerUser(
+                        id = row[UsersTable.id],
+                        username = row[UsersTable.username],
+                        passwordHash = row[UsersTable.passwordHash],
+                        fullName = row[UsersTable.fullName],
+                        age = row[UsersTable.age],
+                        bloodType = row[UsersTable.bloodType],
+                        allergies = row[UsersTable.allergies],
+                        medicalConditions = row[UsersTable.medicalConditions],
+                        emergencyContact = row[UsersTable.emergencyContact]
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            println("⚠️ Error consultando usuarios en MySQL: ${e.message}")
+            BackendUserDatabase.usersList
+        }
+    }
+
+    fun findUserByUsername(uname: String): ServerUser? {
+        if (!isDatabaseConnected) {
+            return BackendUserDatabase.usersList.find { it.username.equals(uname, ignoreCase = true) }
+        }
+        return try {
+            transaction {
+                UsersTable.selectAll().where { UsersTable.username eq uname }.map { row ->
+                    ServerUser(
+                        id = row[UsersTable.id],
+                        username = row[UsersTable.username],
+                        passwordHash = row[UsersTable.passwordHash],
+                        fullName = row[UsersTable.fullName],
+                        age = row[UsersTable.age],
+                        bloodType = row[UsersTable.bloodType],
+                        allergies = row[UsersTable.allergies],
+                        medicalConditions = row[UsersTable.medicalConditions],
+                        emergencyContact = row[UsersTable.emergencyContact]
+                    )
+                }.singleOrNull()
+            }
+        } catch (e: Exception) {
+            println("⚠️ Error consultando usuario por nombre en MySQL: ${e.message}")
+            BackendUserDatabase.usersList.find { it.username.equals(uname, ignoreCase = true) }
+        }
+    }
+
+    fun createUser(user: ServerUser): Boolean {
+        if (BackendUserDatabase.usersList.none { it.id == user.id }) {
+            BackendUserDatabase.usersList.add(user)
+        }
+        if (!isDatabaseConnected) return true
+        return try {
+            transaction {
+                UsersTable.insert { row ->
+                    row[id] = user.id
+                    row[username] = user.username
+                    row[passwordHash] = user.passwordHash
+                    row[fullName] = user.fullName
+                    row[age] = user.age
+                    row[bloodType] = user.bloodType
+                    row[allergies] = user.allergies
+                    row[medicalConditions] = user.medicalConditions
+                    row[emergencyContact] = user.emergencyContact
+                }
+            }
+            true
+        } catch (e: Exception) {
+            println("⚠️ Error creando usuario en MySQL: ${e.message}")
+            false
+        }
+    }
+
+    fun getAllMedications(): List<ServerMedicationDto> {
+        if (!isDatabaseConnected) return BackendUserDatabase.medicationsList
+        return try {
+            transaction {
+                MedicationsTable.selectAll().map { row ->
+                    ServerMedicationDto(
+                        id = row[MedicationsTable.id],
+                        name = row[MedicationsTable.name],
+                        dose = row[MedicationsTable.dose],
+                        scheduleTime = row[MedicationsTable.scheduleTime],
+                        frequencyHours = row[MedicationsTable.frequencyHours],
+                        durationDays = row[MedicationsTable.durationDays],
+                        imageEmoji = row[MedicationsTable.imageEmoji],
+                        photoCaptured = row[MedicationsTable.photoCaptured],
+                        instructions = row[MedicationsTable.instructions],
+                        nextDoseTime = row[MedicationsTable.nextDoseTime]
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            println("⚠️ Error consultando medicamentos en MySQL: ${e.message}")
+            BackendUserDatabase.medicationsList
+        }
+    }
+
+    fun addMedication(med: ServerMedicationDto): Boolean {
+        if (BackendUserDatabase.medicationsList.none { it.id == med.id }) {
+            BackendUserDatabase.medicationsList.add(med)
+        }
+        if (!isDatabaseConnected) return true
+        return try {
+            transaction {
+                MedicationsTable.insert { row ->
+                    row[id] = med.id
+                    row[name] = med.name
+                    row[dose] = med.dose
+                    row[scheduleTime] = med.scheduleTime
+                    row[frequencyHours] = med.frequencyHours
+                    row[durationDays] = med.durationDays
+                    row[imageEmoji] = med.imageEmoji
+                    row[photoCaptured] = med.photoCaptured
+                    row[instructions] = med.instructions
+                    row[nextDoseTime] = med.nextDoseTime
+                }
+            }
+            true
+        } catch (e: Exception) {
+            println("⚠️ Error agregando medicamento en MySQL: ${e.message}")
+            false
+        }
+    }
+
+    fun deleteMedication(medId: String): Boolean {
+        BackendUserDatabase.medicationsList.removeAll { it.id == medId }
+        if (!isDatabaseConnected) return true
+        return try {
+            transaction {
+                MedicationsTable.deleteWhere { id eq medId }
+            }
+            true
+        } catch (e: Exception) {
+            println("⚠️ Error eliminando medicamento en MySQL: ${e.message}")
+            false
+        }
+    }
+}
+
 fun main() {
+    DatabaseFactory.init()
     val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
-    println("🚀 Servidor Backend Ktor iniciando en http://0.0.0.0:$port ...")
+    println("🚀 Servidor Backend Ktor iniciando en http://0.0.0.0:$port (MySQL Conectado: ${DatabaseFactory.isDatabaseConnected}) ...")
     embeddedServer(CIO, port = port, host = "0.0.0.0", module = Application::module).start(wait = true)
 }
 
@@ -123,28 +417,30 @@ fun Application.module() {
         anyHost()
         allowHeader(HttpHeaders.ContentType)
         allowHeader(HttpHeaders.Authorization)
+        allowHeader(HttpHeaders.AccessControlAllowOrigin)
         allowMethod(HttpMethod.Options)
         allowMethod(HttpMethod.Post)
         allowMethod(HttpMethod.Get)
         allowMethod(HttpMethod.Delete)
+        allowMethod(HttpMethod.Put)
+        allowMethod(HttpMethod.Patch)
     }
 
     routing {
         get("/") {
-            call.respondText("⚡ Pastillín Ktor Backend Server Activo (Port 8080)")
+            val dbStatus = if (DatabaseFactory.isDatabaseConnected) "Conectada a MySQL" else "Modo Respaldo en Memoria"
+            call.respondText("⚡ Pastillín Ktor Backend Server Activo (Port ${System.getenv("PORT") ?: "8080"}) | BD: $dbStatus")
         }
 
         get("/api/v1/users") {
-            call.respond(BackendUserDatabase.usersList)
+            call.respond(DatabaseFactory.getAllUsers())
         }
 
         post("/api/v1/login") {
             val req = call.receive<ServerLoginRequest>()
-            val matchedUser = BackendUserDatabase.usersList.find {
-                it.username.equals(req.username, ignoreCase = true) && it.passwordHash == req.passwordHash
-            }
+            val matchedUser = DatabaseFactory.findUserByUsername(req.username)
 
-            if (matchedUser != null) {
+            if (matchedUser != null && matchedUser.passwordHash == req.passwordHash) {
                 call.respond(
                     HttpStatusCode.OK,
                     ServerAuthResponse(
@@ -166,9 +462,7 @@ fun Application.module() {
 
         post("/api/v1/register") {
             val req = call.receive<ServerRegisterRequest>()
-            val existing = BackendUserDatabase.usersList.find {
-                it.username.equals(req.username, ignoreCase = true)
-            }
+            val existing = DatabaseFactory.findUserByUsername(req.username)
 
             if (existing != null) {
                 call.respond(
@@ -180,7 +474,7 @@ fun Application.module() {
                 )
             } else {
                 val newUser = ServerUser(
-                    id = "u_${BackendUserDatabase.usersList.size + 1}",
+                    id = "u_${System.currentTimeMillis()}",
                     username = req.username,
                     passwordHash = req.passwordHash,
                     fullName = req.fullName,
@@ -190,7 +484,7 @@ fun Application.module() {
                     medicalConditions = req.medicalConditions,
                     emergencyContact = req.emergencyContact
                 )
-                BackendUserDatabase.usersList.add(newUser)
+                DatabaseFactory.createUser(newUser)
 
                 call.respond(
                     HttpStatusCode.Created,
@@ -203,21 +497,21 @@ fun Application.module() {
             }
         }
 
-        // --- ENDPOINTS PARA GUARDAR Y ELIMINAR MEDICAMENTOS (PERSISTENCIA KTOR) ---
+        // --- ENDPOINTS DE MEDICAMENTOS CON PERSISTENCIA MYSQL / MEMORIA ---
         get("/api/v1/medications") {
-            call.respond(BackendUserDatabase.medicationsList)
+            call.respond(DatabaseFactory.getAllMedications())
         }
 
         post("/api/v1/medications") {
             val med = call.receive<ServerMedicationDto>()
-            BackendUserDatabase.medicationsList.add(med)
+            DatabaseFactory.addMedication(med)
             call.respond(HttpStatusCode.Created, med)
         }
 
         delete("/api/v1/medications/{id}") {
             val idParam = call.parameters["id"]
             if (idParam != null) {
-                BackendUserDatabase.medicationsList.removeAll { it.id == idParam }
+                DatabaseFactory.deleteMedication(idParam)
                 call.respond(HttpStatusCode.OK, mapOf("status" to "deleted", "id" to idParam))
             } else {
                 call.respond(HttpStatusCode.BadRequest, mapOf("error" to "ID no especificado"))
@@ -225,5 +519,3 @@ fun Application.module() {
         }
     }
 }
-
-// "Prueba Examen"
