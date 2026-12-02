@@ -1,4 +1,6 @@
-# Configuration for Railway Nixpacks build using OpenJDK 21 and Gradle wrapper
+# Configuration for Railway Nixpacks build using OpenJDK 21
+# Disable automatic provider detection to bypass Nixpacks Gradle 9 version check
+providers = []
 
 [variables]
 NIXPACKS_JDK_VERSION = "21"
