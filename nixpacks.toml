@@ -1,8 +1,11 @@
+[providers]
+auto = false
+
 [phases.setup]
-nixPkgs = ["openjdk21"]
+nixPkgs = ["jdk21"]
 
 [phases.build]
-cmds = ["./gradlew :backend:build -x test"]
+cmds = ["chmod +x ./gradlew", "./gradlew clean buildFatJar --no-daemon"]
 
 [start]
-cmd = "java -jar backend/build/libs/*.jar"
+cmd = "java -jar build/libs/*-all.jar"
