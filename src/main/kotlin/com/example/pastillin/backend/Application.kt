@@ -4,7 +4,6 @@ package com.example.pastillin.backend
 
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
-import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -14,11 +13,11 @@ import io.ktor.server.application.call
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.http.content.staticResources
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
-import io.ktor.server.response.respondText
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
@@ -399,95 +398,6 @@ object DatabaseFactory {
     }
 }
 
-fun getDashboardHtml(port: String, isDbConnected: Boolean): String {
-    val dbBadgeColor = if (isDbConnected) "#2e7d32" else "#e65100"
-    val dbBadgeText = if (isDbConnected) "🟢 Conectado a MySQL (Railway)" else "🟠 Modo Respaldo en Memoria"
-    return """
-        <!DOCTYPE html>
-        <html lang="es">
-        <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>⚡ Pastillín - Ktor Backend API</title>
-            <style>
-                body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f4f8; color: #333; margin: 0; padding: 20px; }
-                .container { max-width: 850px; margin: 20px auto; background: white; border-radius: 16px; padding: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
-                h1 { color: #0d47a1; display: flex; align-items: center; gap: 10px; margin-top: 0; }
-                .badge { display: inline-block; padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 0.85em; color: white; margin-right: 8px; }
-                .badge-active { background-color: #2e7d32; }
-                .badge-db { background-color: $dbBadgeColor; }
-                .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; margin: 16px 0; }
-                .endpoint { background: #1e293b; color: #f8fafc; padding: 10px 14px; border-radius: 8px; font-family: monospace; font-weight: bold; margin: 6px 0; display: flex; justify-content: space-between; align-items: center; }
-                .method { background: #2563eb; color: white; padding: 3px 8px; border-radius: 4px; font-size: 0.8em; }
-                .method-post { background: #16a34a; }
-                .method-del { background: #dc2626; }
-                button { background: #0284c7; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; }
-                button:hover { background: #0369a1; }
-                pre { background: #0f172a; color: #38bdf8; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: 0.9em; max-height: 250px; }
-            </style>
-        </head>
-        <body>
-            <div class="container">
-                <h1>💊 Pastillín Ktor Server API</h1>
-                <p>
-                    <span class="badge badge-active">🟢 Servidor Activo (Puerto $port)</span>
-                    <span class="badge badge-db">$dbBadgeText</span>
-                </p>
-                
-                <div class="card">
-                    <h3>🚀 Estado del Servicio</h3>
-                    <p>El servidor Ktor está listo para recibir peticiones HTTP/REST desde aplicaciones Android, iOS, Desktop o Navegador Web.</p>
-                </div>
-
-                <h3>🔗 Endpoints Públicos de la API</h3>
-                
-                <div class="endpoint">
-                    <span><span class="method">GET</span> /api/v1/users</span>
-                    <button onclick="testApi('/api/v1/users')">Probar GET</button>
-                </div>
-                
-                <div class="endpoint">
-                    <span><span class="method">GET</span> /api/v1/medications</span>
-                    <button onclick="testApi('/api/v1/medications')">Probar GET</button>
-                </div>
-
-                <div class="endpoint">
-                    <span><span class="method method-post">POST</span> /api/v1/login</span>
-                    <span style="font-size:0.8em; color:#94a3b8;">Auth Login</span>
-                </div>
-
-                <div class="endpoint">
-                    <span><span class="method method-post">POST</span> /api/v1/register</span>
-                    <span style="font-size:0.8em; color:#94a3b8;">Auth Registro</span>
-                </div>
-
-                <div class="endpoint">
-                    <span><span class="method method-del">DELETE</span> /api/v1/medications/{id}</span>
-                    <span style="font-size:0.8em; color:#94a3b8;">Eliminar Medicina</span>
-                </div>
-
-                <h3>🧪 Consola de Pruebas API</h3>
-                <pre id="output">Haz clic en un botón de prueba arriba para ver los resultados JSON aquí...</pre>
-            </div>
-
-            <script>
-                async function testApi(url) {
-                    const output = document.getElementById('output');
-                    output.textContent = "Cargando " + url + "...";
-                    try {
-                        const res = await fetch(url);
-                        const json = await res.json();
-                        output.textContent = JSON.stringify(json, null, 2);
-                    } catch (e) {
-                        output.textContent = "Error consultando " + url + ": " + e.message;
-                    }
-                }
-            </script>
-        </body>
-        </html>
-    """.trimIndent()
-}
-
 fun main() {
     DatabaseFactory.init()
     val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
@@ -517,10 +427,7 @@ fun Application.module() {
     }
 
     routing {
-        get("/") {
-            val portStr = System.getenv("PORT") ?: "8080"
-            call.respondText(getDashboardHtml(portStr, DatabaseFactory.isDatabaseConnected), ContentType.Text.Html)
-        }
+        staticResources("/", "static")
 
         get("/api/v1/users") {
             call.respond(DatabaseFactory.getAllUsers())

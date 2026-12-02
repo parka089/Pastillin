@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>💊 Pastillín - Iniciar Sesión</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+        body { background: #f0f4f8; margin: 0; padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .card { background: white; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); padding: 32px; width: 100%; max-width: 440px; }
+        h1 { color: #0d47a1; margin-top: 0; font-size: 1.8rem; text-align: center; }
+        .subtitle { text-align: center; color: #546e7a; margin-bottom: 24px; font-size: 0.95rem; }
+        .form-group { margin-bottom: 16px; }
+        label { display: block; margin-bottom: 6px; font-weight: 600; color: #37474f; font-size: 0.9rem; }
+        input { width: 100%; padding: 12px; border: 1px solid #cfd8dc; border-radius: 8px; font-size: 1rem; transition: border 0.2s; }
+        input:focus { border-color: #1e88e5; outline: none; }
+        button { width: 100%; padding: 12px; background: #1e88e5; color: white; border: none; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; transition: background 0.2s; margin-top: 8px; }
+        button:hover { background: #1565c0; }
+        .toggle-btn { background: transparent; color: #1e88e5; border: 1px solid #1e88e5; margin-top: 12px; }
+        .toggle-btn:hover { background: #e3f2fd; }
+        .alert { padding: 12px; border-radius: 8px; margin-bottom: 16px; font-size: 0.9rem; display: none; }
+        .alert-error { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; }
+        .alert-success { background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
+
+        /* Dashboard view */
+        .dashboard { display: none; max-width: 700px; }
+        .med-item { background: #f8fafc; border: 1px solid #e2e8f0; padding: 16px; border-radius: 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+        .med-info h3 { margin: 0 0 4px 0; color: #0d47a1; }
+        .med-info p { margin: 2px 0; color: #546e7a; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+
+    <!-- AUTH CARD -->
+    <div id="authCard" class="card">
+        <h1>💊 Pastillín</h1>
+        <p class="subtitle">Gestión inteligente de medicamentos</p>
+
+        <div id="alertBox" class="alert"></div>
+
+        <!-- LOGIN FORM -->
+        <form id="loginForm" onsubmit="handleLogin(event)">
+            <div class="form-group">
+                <label>Usuario</label>
+                <input type="text" id="loginUsername" placeholder="Ej: roberto" required>
+            </div>
+            <div class="form-group">
+                <label>Contraseña</label>
+                <input type="password" id="loginPassword" placeholder="••••••••" required>
+            </div>
+            <button type="submit">Iniciar Sesión</button>
+            <button type="button" class="toggle-btn" onclick="toggleAuthMode(true)">¿No tienes cuenta? Regístrate</button>
+        </form>
+
+        <!-- REGISTER FORM -->
+        <form id="registerForm" style="display: none;" onsubmit="handleRegister(event)">
+            <div class="form-group">
+                <label>Nombre Completo</label>
+                <input type="text" id="regFullName" placeholder="Don Roberto Pérez" required>
+            </div>
+            <div class="form-group">
+                <label>Usuario</label>
+                <input type="text" id="regUsername" placeholder="roberto" required>
+            </div>
+            <div class="form-group">
+                <label>Contraseña</label>
+                <input type="password" id="regPassword" placeholder="••••••••" required>
+            </div>
+            <div class="form-group">
+                <label>Edad</label>
+                <input type="text" id="regAge" placeholder="72">
+            </div>
+            <div class="form-group">
+                <label>Tipo de Sangre</label>
+                <input type="text" id="regBloodType" placeholder="O+">
+            </div>
+            <button type="submit">Crear Cuenta</button>
+            <button type="button" class="toggle-btn" onclick="toggleAuthMode(false)">¿Ya tienes cuenta? Inicia Sesión</button>
+        </form>
+    </div>
+
+    <!-- DASHBOARD CARD -->
+    <div id="dashCard" class="card dashboard">
+        <h1>💊 Dashboard de Medicamentos</h1>
+        <p id="userGreeting" class="subtitle"></p>
+
+        <h3>📋 Mis Medicamentos Programados</h3>
+        <div id="medList">Cargando medicamentos...</div>
+
+        <button onclick="handleLogout()" style="background: #cfd8dc; color: #37474f; margin-top: 20px;">Cerrar Sesión</button>
+    </div>
+
+    <script>
+        const API_BASE = "";
+
+        function showAlert(msg, isError = true) {
+            const box = document.getElementById('alertBox');
+            box.textContent = msg;
+            box.className = 'alert ' + (isError ? 'alert-error' : 'alert-success');
+            box.style.display = 'block';
+        }
+
+        function hideAlert() {
+            document.getElementById('alertBox').style.display = 'none';
+        }
+
+        function toggleAuthMode(isRegister) {
+            hideAlert();
+            document.getElementById('loginForm').style.display = isRegister ? 'none' : 'block';
+            document.getElementById('registerForm').style.display = isRegister ? 'block' : 'none';
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            hideAlert();
+            const username = document.getElementById('loginUsername').value;
+            const passwordHash = document.getElementById('loginPassword').value;
+
+            try {
+                const res = await fetch('/api/v1/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, passwordHash })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showDashboard(data.user);
+                } else {
+                    showAlert(data.errorMessage || "Credenciales incorrectas");
+                }
+            } catch (err) {
+                showAlert("Error conectando con el servidor: " + err.message);
+            }
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            hideAlert();
+            const fullName = document.getElementById('regFullName').value;
+            const username = document.getElementById('regUsername').value;
+            const passwordHash = document.getElementById('regPassword').value;
+            const age = document.getElementById('regAge').value;
+            const bloodType = document.getElementById('regBloodType').value;
+
+            try {
+                const res = await fetch('/api/v1/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fullName, username, passwordHash, age, bloodType })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    showDashboard(data.user);
+                } else {
+                    showAlert(data.errorMessage || "Error al registrar usuario");
+                }
+            } catch (err) {
+                showAlert("Error conectando con el servidor: " + err.message);
+            }
+        }
+
+        async function showDashboard(user) {
+            document.getElementById('authCard').style.display = 'none';
+            document.getElementById('dashCard').style.display = 'block';
+            document.getElementById('userGreeting').textContent = 'Bienvenido(a), ' + user.fullName;
+            loadMedications();
+        }
+
+        async function loadMedications() {
+            const container = document.getElementById('medList');
+            try {
+                const res = await fetch('/api/v1/medications');
+                const list = await res.json();
+                if (!list.length) {
+                    container.innerHTML = '<p>No hay medicamentos registrados.</p>';
+                    return;
+                }
+                container.innerHTML = list.map(m => `
+                    <div class="med-item">
+                        <div class="med-info">
+                            <h3>${m.imageEmoji || '💊'} ${m.name}</h3>
+                            <p><strong>Dosis:</strong> ${m.dose} | <strong>Hora:</strong> ${m.scheduleTime}</p>
+                            <p>🔄 ${m.frequencyHours} | 📅 ${m.durationDays}</p>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                container.innerHTML = '<p>Error cargando medicamentos.</p>';
+            }
+        }
+
+        function handleLogout() {
+            document.getElementById('dashCard').style.display = 'none';
+            document.getElementById('authCard').style.display = 'block';
+            hideAlert();
+        }
+    </script>
+</body>
+</html>
