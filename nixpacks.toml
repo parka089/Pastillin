@@ -1,18 +1,8 @@
-# Configuration for Railway Nixpacks build using OpenJDK 21
-# Disable automatic provider detection to bypass Nixpacks Gradle 9 version check
-providers = []
-
-[variables]
-NIXPACKS_JDK_VERSION = "21"
-
 [phases.setup]
-nixPkgs = ["jdk21"]
+nixPkgs = ["openjdk21"]
 
 [phases.build]
-cmds = [
-    "chmod +x ./gradlew",
-    "./gradlew installDist -x test --no-daemon"
-]
+cmds = ["./gradlew :backend:build -x test"]
 
 [start]
-cmd = "./build/install/Pastillin-Backend/bin/Pastillin-Backend"
+cmd = "java -jar backend/build/libs/*.jar"
