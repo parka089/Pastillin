@@ -1,11 +1,11 @@
-[providers]
-auto = false
-
 [phases.setup]
 nixPkgs = ["jdk21"]
 
 [phases.build]
-cmds = ["chmod +x ./gradlew", "./gradlew clean buildFatJar --no-daemon"]
+cmds = [
+  "chmod +x ./gradlew",
+  "./gradlew buildFatJar --no-daemon"
+]
 
 [start]
 cmd = "java -jar build/libs/*-all.jar"
