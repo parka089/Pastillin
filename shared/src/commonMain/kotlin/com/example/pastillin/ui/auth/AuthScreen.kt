@@ -179,7 +179,7 @@ fun AuthScreen(
                             loginPass = "roberto123"
                             authViewModel.clearError()
                         },
-                        label = { Text("👴 Don Roberto (Único Usuario)") }
+                        label = { Text("👴 Don Ricardo (Único Usuario)") }
                     )
 
                 } else {
