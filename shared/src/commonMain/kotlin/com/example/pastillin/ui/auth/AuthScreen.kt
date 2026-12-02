@@ -173,7 +173,7 @@ fun AuthScreen(
                     )
 
                     FilterChip(
-                        selected = (loginUser == "roberto"),
+                        selected = (loginUser == "Ricardo"),
                         onClick = {
                             loginUser = "roberto"
                             loginPass = "roberto123"
