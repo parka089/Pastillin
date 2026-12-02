@@ -1,0 +1,15 @@
+[variables]
+NIXPACKS_JDK_VERSION = "21"
+NIXPACKS_GRADLE_VERSION = "8"
+
+[phases.setup]
+nixPkgs = ["jdk21", "gradle"]
+
+[phases.build]
+cmds = [
+  "chmod +x ./gradlew",
+  "./gradlew build -x test --no-daemon"
+]
+
+[start]
+cmd = "java -jar build/libs/*.jar"
