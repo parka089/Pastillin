@@ -1,11 +1,11 @@
 {
-  "$schema": "https://railway.com/railway.schema.json",
+  "$schema": "https://railway.app/railway.schema.json",
   "build": {
-    "builder": "RAILPACK",
-    "buildCommand": "bash -c './gradlew :backend:installDist -x test'"
+    "builder": "NIXPACKS",
+    "buildCommand": "./gradlew clean shadowJar --no-daemon"
   },
   "deploy": {
-    "startCommand": "./backend/build/install/backend/bin/backend",
+    "startCommand": "java -jar build/libs/*-all.jar",
     "restartPolicyType": "ON_FAILURE",
     "restartPolicyMaxRetries": 10
   }
