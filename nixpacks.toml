@@ -1,0 +1,16 @@
+# Configuration for Railway Nixpacks build using OpenJDK 21 and Gradle wrapper
+
+[variables]
+NIXPACKS_JDK_VERSION = "21"
+
+[phases.setup]
+nixPkgs = ["jdk21"]
+
+[phases.build]
+cmds = [
+    "chmod +x ./gradlew",
+    "./gradlew installDist -x test --no-daemon"
+]
+
+[start]
+cmd = "./build/install/Pastillin-Backend/bin/Pastillin-Backend"
