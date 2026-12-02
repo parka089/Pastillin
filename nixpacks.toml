@@ -1,6 +1,6 @@
 [variables]
 NIXPACKS_JDK_VERSION = "21"
-NIXPACKS_GRADLE_VERSION = "8.5"
+NIXPACKS_GRADLE_VERSION = 8
 
 [phases.setup]
 nixPkgs = ["jdk21", "gradle"]
