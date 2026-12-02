@@ -21,6 +21,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.pastillin.data.datasource.LocalUserDataSource
 import com.example.pastillin.domain.model.User
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 data class MedicationItem(
     val id: String,
     val name: String,

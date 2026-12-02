@@ -6,12 +6,10 @@ import com.example.pastillin.data.network.KtorAuthApiClient
 import com.example.pastillin.domain.model.User
 import com.example.pastillin.domain.repository.AuthRepository
 
-class AuthRepositoryImpl(
-    private val apiClient: KtorAuthApiClient = KtorAuthApiClient()
-) : AuthRepository {
+class AuthRepositoryImpl : AuthRepository {
 
     override suspend fun login(username: String, passwordHash: String): Result<User> {
-        val response = apiClient.performLogin(username, passwordHash)
+        val response = KtorAuthApiClient.performLogin(username, passwordHash)
         return if (response.success && response.user != null) {
             val dto = response.user
             val user = User(
@@ -31,7 +29,7 @@ class AuthRepositoryImpl(
     }
 
     override suspend fun register(request: RegisterRequest): Result<User> {
-        val response = apiClient.performRegister(request)
+        val response = KtorAuthApiClient.performRegister(request)
         return if (response.success && response.user != null) {
             val dto = response.user
             val user = User(
