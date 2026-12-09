@@ -28,6 +28,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class MedicationItem(
     val id: String,
+    val userId: String = "u1",
+    val patientName: String = "",
     val name: String,
     val dose: String,
     val scheduleTime: String,
@@ -46,9 +48,9 @@ fun MainMedicationScreen(
     user: User,
     onLogout: () -> Unit
 ) {
-    // Registered medications initialized from persistent DataSource
-    var medications by remember {
-        mutableStateOf(LocalUserDataSource.getMedications())
+    // Registered medications initialized specifically for the logged-in user
+    var medications by remember(user.id) {
+        mutableStateOf(LocalUserDataSource.getMedicationsForUser(user.id))
     }
 
     var showAddMedDialog by remember { mutableStateOf(false) }
@@ -114,7 +116,7 @@ fun MainMedicationScreen(
                 title = {
                     Column {
                         Text("💊 Pastillín", fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                        Text("Hola, ${user.fullName}", fontSize = 13.sp)
+                        Text("Paciente: ${user.fullName}", fontSize = 13.sp)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -157,7 +159,7 @@ fun MainMedicationScreen(
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text(
-                        text = "📋 Expediente Clínico del Usuario",
+                        text = "📋 Expediente Clínico: ${user.fullName}",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF0D47A1)
@@ -196,20 +198,30 @@ fun MainMedicationScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "🚨 Probador de Alarma con Audio y Foto Real",
+                        text = "🚨 Probador de Alarma con Audio y Nombre del Paciente",
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                         color = Color(0xFFC62828)
                     )
                     Text(
-                        text = "Haz clic abajo para simular la alarma en pantalla completa con sonido de timbre y foto registrada:",
+                        text = "Haz clic abajo para simular la alarma indicando para quién es la medicina:",
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(vertical = 6.dp)
                     )
                     Button(
                         onClick = {
-                            activeAlarmMed = medications.firstOrNull() ?: MedicationItem("demo", "Paracetamol", "1 Pastilla", "08:00 AM", "Cada 8 horas", "7 Días", photoCaptured = true)
+                            activeAlarmMed = medications.firstOrNull() ?: MedicationItem(
+                                id = "demo",
+                                userId = user.id,
+                                patientName = user.fullName,
+                                name = "Paracetamol",
+                                dose = "1 Pastilla",
+                                scheduleTime = "08:00 AM",
+                                frequencyHours = "Cada 8 horas",
+                                durationDays = "7 Días",
+                                photoCaptured = true
+                            )
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
                         shape = RoundedCornerShape(12.dp)
@@ -220,8 +232,8 @@ fun MainMedicationScreen(
             }
 
             Text(
-                text = "💊 Mis Medicamentos Programados",
-                fontSize = 20.sp,
+                text = "💊 Medicamentos Programados (${user.fullName})",
+                fontSize = 19.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF212121)
             )
@@ -240,14 +252,14 @@ fun MainMedicationScreen(
                         Text("💊", fontSize = 48.sp)
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "No tienes medicamentos registrados actualmente.",
+                            text = "No hay medicamentos registrados para ${user.fullName}.",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = Color(0xFF546E7A),
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "Presiona '➕ Registrar Medicamento' para agregar uno nuevo.",
+                            text = "Presiona '➕ Registrar Medicamento' para agregar uno nuevo a esta cuenta.",
                             fontSize = 13.sp,
                             color = Color(0xFF78909C),
                             textAlign = TextAlign.Center,
@@ -380,7 +392,7 @@ fun MainMedicationScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp)
                             )
                             Text(
-                                text = "Captura la foto real para la pantalla de alarma",
+                                text = "Captura la foto real para la pantalla de alarma de ${user.fullName}",
                                 color = Color(0xFFAEBAC1),
                                 fontSize = 13.sp
                             )
@@ -397,7 +409,6 @@ fun MainMedicationScreen(
                     ) {
                         TextButton(
                             onClick = {
-                                // User cancelled camera capture: DO NOT activate photoCapturedState
                                 showCameraDialog = false
                             }
                         ) {
@@ -407,7 +418,6 @@ fun MainMedicationScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Button(
                                 onClick = {
-                                    // Invokes native hardware camera app directly
                                     launchNativeCamera()
                                     showCameraDialog = false
                                 },
@@ -440,7 +450,7 @@ fun MainMedicationScreen(
             },
             text = {
                 Text(
-                    text = "¿Estás seguro de que deseas eliminar '${med.name}' de tu lista? Ya no sonarán las alarmas asociadas a este medicamento.",
+                    text = "¿Estás seguro de que deseas eliminar '${med.name}' de la cuenta de ${user.fullName}? Ya no sonarán las alarmas asociadas.",
                     fontSize = 15.sp,
                     color = Color(0xFF37474F)
                 )
@@ -449,7 +459,7 @@ fun MainMedicationScreen(
                 Button(
                     onClick = {
                         LocalUserDataSource.deleteMedication(med.id)
-                        medications = LocalUserDataSource.getMedications()
+                        medications = LocalUserDataSource.getMedicationsForUser(user.id)
                         medicationToDelete = null
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F))
@@ -471,9 +481,9 @@ fun MainMedicationScreen(
             onDismissRequest = { showAddMedDialog = false },
             title = {
                 Text(
-                    text = "Registrar Nuevo Medicamento",
+                    text = "Registrar Medicamento (${user.fullName})",
                     fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp
+                    fontSize = 19.sp
                 )
             },
             text = {
@@ -481,7 +491,7 @@ fun MainMedicationScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.verticalScroll(rememberScrollState())
                 ) {
-                    Text("Ingresa los datos de tu medicina:", fontSize = 13.sp)
+                    Text("Ingresa los datos para la receta de ${user.fullName}:", fontSize = 13.sp)
 
                     OutlinedTextField(
                         value = newMedName,
@@ -704,6 +714,8 @@ fun MainMedicationScreen(
 
                             val newItem = MedicationItem(
                                 id = "m_${LocalUserDataSource.getMedications().size + 1}",
+                                userId = user.id,
+                                patientName = user.fullName,
                                 name = newMedName,
                                 dose = newMedDose,
                                 scheduleTime = computedTime,
@@ -713,7 +725,7 @@ fun MainMedicationScreen(
                                 photoCaptured = photoCapturedState
                             )
                             LocalUserDataSource.addMedication(newItem)
-                            medications = LocalUserDataSource.getMedications()
+                            medications = LocalUserDataSource.getMedicationsForUser(user.id)
 
                             newMedName = ""
                             newMedDose = ""
@@ -734,7 +746,7 @@ fun MainMedicationScreen(
         )
     }
 
-    // --- LOCK-SCREEN ALARM MODAL WITH AUDIO RINGING SOUND & REAL PHOTO ---
+    // --- LOCK-SCREEN ALARM MODAL WITH AUDIO RINGING SOUND, REAL PHOTO & PATIENT NAME ---
     activeAlarmMed?.let { alarmMed ->
         Dialog(
             onDismissRequest = {
@@ -759,27 +771,42 @@ fun MainMedicationScreen(
                     verticalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(vertical = 32.dp)
+                        .padding(vertical = 24.dp)
                 ) {
                     // Alert Header
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Surface(
                             color = Color.Yellow,
                             shape = RoundedCornerShape(30.dp),
-                            modifier = Modifier.padding(bottom = 12.dp)
+                            modifier = Modifier.padding(bottom = 8.dp)
                         ) {
                             Text(
                                 text = "🔔 ALARMA ACTIVADA (TIMBRE SONANDO) 🔔",
-                                fontSize = 17.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.Black,
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                             )
                         }
 
+                        // HIGH-VISIBILITY PATIENT NAME BANNER
+                        Surface(
+                            color = Color(0xFFE3F2FD),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.padding(bottom = 8.dp)
+                        ) {
+                            Text(
+                                text = "👤 MEDICAMENTO PARA: ${(alarmMed.patientName.ifBlank { user.fullName }).uppercase()}",
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF0D47A1),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                            )
+                        }
+
                         Text(
                             text = "¡HORA DE TOMAR TU MEDICINA!",
-                            fontSize = 26.sp,
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             textAlign = TextAlign.Center
@@ -797,35 +824,35 @@ fun MainMedicationScreen(
                     ) {
                         Column(
                             modifier = Modifier
-                                .padding(24.dp)
+                                .padding(20.dp)
                                 .fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(130.dp)
+                                    .size(120.dp)
                                     .background(Color(0xFFE3F2FD), CircleShape)
                                     .border(4.dp, Color(0xFF1E88E5), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(text = alarmMed.imageEmoji, fontSize = 76.sp)
+                                Text(text = alarmMed.imageEmoji, fontSize = 70.sp)
                             }
 
                             if (alarmMed.photoCaptured) {
                                 Surface(
                                     color = Color(0xFFE8F5E9),
                                     shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.padding(top = 10.dp)
+                                    modifier = Modifier.padding(top = 8.dp)
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                                     ) {
-                                        Text("📸", fontSize = 16.sp)
+                                        Text("📸", fontSize = 14.sp)
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = "FOTO REAL REGISTRADA DE LA CAJA",
-                                            fontSize = 12.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color(0xFF2E7D32)
                                         )
@@ -833,43 +860,43 @@ fun MainMedicationScreen(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
                             Text(
                                 text = alarmMed.name,
-                                fontSize = 32.sp,
+                                fontSize = 30.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF0D47A1),
-                                textAlign = TextAlign.Center
-                            )
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            Text(
-                                text = "DOSIS: ${alarmMed.dose}",
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFFC62828),
                                 textAlign = TextAlign.Center
                             )
 
                             Spacer(modifier = Modifier.height(6.dp))
 
                             Text(
+                                text = "DOSIS: ${alarmMed.dose}",
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFFC62828),
+                                textAlign = TextAlign.Center
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            Text(
                                 text = "🔄 FRECUENCIA: ${alarmMed.frequencyHours}",
-                                fontSize = 18.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF2E7D32),
                                 textAlign = TextAlign.Center
                             )
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
 
                             OutlinedButton(
                                 onClick = { detailModalMed = alarmMed },
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text("ℹ️ Ver detalles e instrucciones", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                                Text("ℹ️ Ver detalles e instrucciones", fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -882,14 +909,14 @@ fun MainMedicationScreen(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(80.dp),
+                            .height(76.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
                         shape = RoundedCornerShape(20.dp),
                         elevation = ButtonDefaults.buttonElevation(8.dp)
                     ) {
                         Text(
                             text = "🛑 DETENER Y CONFIRMAR TOMA",
-                            fontSize = 22.sp,
+                            fontSize = 21.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
@@ -912,16 +939,17 @@ fun MainMedicationScreen(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("💊 Dosis a tomar: ${med.dose}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0D47A1))
-                    Text("⏰ Hora programada: ${med.scheduleTime}", fontSize = 16.sp)
-                    Text("🔄 Frecuencia: ${med.frequencyHours}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
-                    Text("📅 Duración: ${med.durationDays}", fontSize = 16.sp)
+                    Text("👤 Paciente: ${med.patientName.ifBlank { user.fullName }}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0D47A1))
+                    Text("💊 Dosis a tomar: ${med.dose}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0D47A1))
+                    Text("⏰ Hora programada: ${med.scheduleTime}", fontSize = 15.sp)
+                    Text("🔄 Frecuencia: ${med.frequencyHours}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                    Text("📅 Duración: ${med.durationDays}", fontSize = 15.sp)
                     if (med.photoCaptured) {
-                        Text("📸 Ayuda visual: Foto real registrada de la caja/medicina", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
+                        Text("📸 Ayuda visual: Foto real registrada de la caja/medicina", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
                     }
-                    Text("📝 Instrucciones: ${med.instructions}", fontSize = 16.sp)
+                    Text("📝 Instrucciones: ${med.instructions}", fontSize = 15.sp)
                     HorizontalDivider()
-                    Text("🕒 Próxima Dosis: ${med.nextDoseTime}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                    Text("🕒 Próxima Dosis: ${med.nextDoseTime}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
                 }
             },
             confirmButton = {

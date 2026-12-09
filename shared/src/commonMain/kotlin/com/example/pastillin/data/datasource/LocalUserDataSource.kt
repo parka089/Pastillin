@@ -42,9 +42,10 @@ object LocalUserDataSource {
     }
 
     val persistentMedications: MutableList<MedicationItem> = mutableListOf(
-        MedicationItem("m1", "Paracetamol", "1 Pastilla (500mg)", "08:00 AM", "Cada 8 horas", "7 Días", "💊", photoCaptured = true),
-        MedicationItem("m2", "Losartán", "1 Pastilla (50mg)", "10:00 AM", "Hora fija (Diaria)", "30 Días", "⚪", photoCaptured = true),
-        MedicationItem("m3", "Omeprazol", "1 Cápsula (20mg)", "08:00 PM", "Cada 12 horas", "14 Días", "💊", photoCaptured = true)
+        MedicationItem("m1", userId = "u1", patientName = "Don Roberto Pérez", name = "Paracetamol", dose = "1 Pastilla (500mg)", scheduleTime = "08:00 AM", frequencyHours = "Cada 8 horas", durationDays = "7 Días", imageEmoji = "💊", photoCaptured = true),
+        MedicationItem("m2", userId = "u1", patientName = "Don Roberto Pérez", name = "Losartán", dose = "1 Pastilla (50mg)", scheduleTime = "10:00 AM", frequencyHours = "Hora fija (Diaria)", durationDays = "30 Días", imageEmoji = "⚪", photoCaptured = true),
+        MedicationItem("m3", userId = "u2", patientName = "Doña María López", name = "Omeprazol", dose = "1 Cápsula (20mg)", scheduleTime = "08:00 PM", frequencyHours = "Cada 12 horas", durationDays = "14 Días", imageEmoji = "💊", photoCaptured = true),
+        MedicationItem("m4", userId = "u2", patientName = "Doña María López", name = "Calcio + VitD", dose = "1 Pastilla", scheduleTime = "09:00 AM", frequencyHours = "Hora fija (Diaria)", durationDays = "60 Días", imageEmoji = "⚪", photoCaptured = true)
     )
 
     fun getUsers(): List<UserDto> {
@@ -60,6 +61,10 @@ object LocalUserDataSource {
 
     fun getMedications(): List<MedicationItem> {
         return persistentMedications.toList()
+    }
+
+    fun getMedicationsForUser(userId: String): List<MedicationItem> {
+        return persistentMedications.filter { it.userId == userId || it.userId.isEmpty() }
     }
 
     fun addMedication(item: MedicationItem) {
