@@ -364,24 +364,39 @@ fun MainMedicationScreen(
                         }
                     }
 
-                    // Shutter Button
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(bottom = 30.dp)
+                    // Shutter Buttons & Cancel option
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 30.dp)
                     ) {
-                        Button(
+                        TextButton(
                             onClick = {
-                                photoCapturedState = true
+                                // User cancelled camera capture: DO NOT activate photoCapturedState
                                 showCameraDialog = false
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676)),
-                            shape = CircleShape,
-                            modifier = Modifier.size(80.dp)
+                            }
                         ) {
-                            Text("📸", fontSize = 32.sp)
+                            Text("Cancelar", color = Color.LightGray, fontSize = 16.sp)
                         }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text("TOCAR PARA CAPTURAR FOTO REAL", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Button(
+                                onClick = {
+                                    // User confirmed real photo capture: Activate photoCapturedState
+                                    photoCapturedState = true
+                                    showCameraDialog = false
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676)),
+                                shape = CircleShape,
+                                modifier = Modifier.size(76.dp)
+                            ) {
+                                Text("📸", fontSize = 32.sp)
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text("CAPTURAR FOTO", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -477,7 +492,22 @@ fun MainMedicationScreen(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("¡Foto real capturada y vinculada!", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
                                 }
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text("Se mostrará en la pantalla gigante con sonido al sonar la alarma.", fontSize = 11.sp, color = Color(0xFF388E3C))
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(
+                                        onClick = { showCameraDialog = true },
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text("🔄 Tomar otra foto", fontSize = 12.sp)
+                                    }
+                                    TextButton(
+                                        onClick = { photoCapturedState = false }
+                                    ) {
+                                        Text("❌ Quitar foto", color = Color(0xFFC62828), fontSize = 12.sp)
+                                    }
+                                }
                             } else {
                                 Text("Abre la cámara para tomar la foto del medicamento:", fontSize = 12.sp, color = Color(0xFF5D4037))
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -821,7 +851,7 @@ fun MainMedicationScreen(
                         }
                     }
 
-                    // HUGE STOP & CONFIRM BUTTON - STOPS ALARM AUDIO RINGING
+                    // HUGE STOP & CONFIRM BUTTON - STOPS ALARM AUDIO RINGING & CLEANS VISUAL ALARM STATE
                     Button(
                         onClick = {
                             AlarmSoundPlayer.stopAlarmSound()
