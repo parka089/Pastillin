@@ -34,7 +34,7 @@ fun AuthScreen(
     var regUsername by remember { mutableStateOf("") }
     var regPassword by remember { mutableStateOf("") }
     var regAge by remember { mutableStateOf("") }
-    var regBloodType by remember { mutableStateOf("") }
+    var regBloodType by remember { mutableStateOf("O+") }
     var regAllergies by remember { mutableStateOf("") }
     var regConditions by remember { mutableStateOf("") }
     var regEmergencyContact by remember { mutableStateOf("") }
@@ -235,25 +235,29 @@ fun AuthScreen(
                         )
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = regAge,
-                            onValueChange = { regAge = it },
-                            label = { Text("Edad (años)") },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                    OutlinedTextField(
+                        value = regAge,
+                        onValueChange = { regAge = it },
+                        label = { Text("Edad (años)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
 
-                        OutlinedTextField(
-                            value = regBloodType,
-                            onValueChange = { regBloodType = it },
-                            label = { Text("Tipo de Sangre") },
-                            singleLine = true,
-                            placeholder = { Text("ej: O+") },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                    // SELECTOR DE TIPO DE SANGRE
+                    Text("🩸 Escoge Tipo de Sangre:", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        listOf("O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-").forEach { blood ->
+                            FilterChip(
+                                selected = (regBloodType == blood),
+                                onClick = { regBloodType = blood },
+                                label = { Text(blood, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                            )
+                        }
                     }
 
                     OutlinedTextField(
@@ -274,10 +278,26 @@ fun AuthScreen(
                         shape = RoundedCornerShape(12.dp)
                     )
 
+                    // SELECTOR DE CONTACTO DE EMERGENCIA
+                    Text("📞 Contacto de Emergencia (Parentesco):", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        listOf("Hijo/a", "Esposo/a", "Cuidador/a", "Nieto/a", "Doctor/a").forEach { relation ->
+                            FilterChip(
+                                selected = regEmergencyContact.startsWith(relation),
+                                onClick = { regEmergencyContact = "$relation (555-0192)" },
+                                label = { Text(relation, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+
                     OutlinedTextField(
                         value = regEmergencyContact,
                         onValueChange = { regEmergencyContact = it },
-                        label = { Text("Contacto de Emergencia") },
+                        label = { Text("Teléfono de emergencia") },
                         placeholder = { Text("ej: 555-1234 (Hijo/Familiar)") },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
