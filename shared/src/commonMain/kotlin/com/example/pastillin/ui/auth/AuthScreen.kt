@@ -231,22 +231,25 @@ fun AuthScreen(
                             shape = RoundedCornerShape(12.dp)
                         )
 
-                        OutlinedTextField(
-                            value = regBloodType,
-                            onValueChange = { regBloodType = it },
-                            label = { Text("Tipo de Sangre") },
-                            singleLine = true,
-                            placeholder = { Text("ej: O+") },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
-                        )
+                    Text("🩸 Tipo de Sangre (Selecciona una opción):", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    ) {
+                        listOf("O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-").forEach { bType ->
+                            FilterChip(
+                                selected = (regBloodType == bType),
+                                onClick = { regBloodType = bType },
+                                label = { Text(bType, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                            )
+                        }
                     }
 
                     OutlinedTextField(
                         value = regAllergies,
                         onValueChange = { regAllergies = it },
                         label = { Text("Alergias Conocidas") },
-                        placeholder = { Text("ej: Penicilina, Aspirina") },
+                        placeholder = { Text("ej: Penicilina, Sulfa") },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     )
@@ -260,11 +263,25 @@ fun AuthScreen(
                         shape = RoundedCornerShape(12.dp)
                     )
 
+                    Text("📞 Parentesco / Contacto de Emergencia:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        listOf("Hijo(a)", "Esposo(a)", "Padre/Madre", "Cuidador(a)", "Médico").forEach { contactType ->
+                            FilterChip(
+                                selected = regEmergencyContact.contains(contactType),
+                                onClick = { regEmergencyContact = "555-0192 ($contactType)" },
+                                label = { Text(contactType, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                            )
+                        }
+                    }
+
                     OutlinedTextField(
                         value = regEmergencyContact,
                         onValueChange = { regEmergencyContact = it },
-                        label = { Text("Contacto de Emergencia") },
-                        placeholder = { Text("ej: 555-1234 (Hijo/Familiar)") },
+                        label = { Text("Número / Detalle de Contacto") },
+                        placeholder = { Text("ej: 555-0192 (Carlos - Hijo)") },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp)
                     )
