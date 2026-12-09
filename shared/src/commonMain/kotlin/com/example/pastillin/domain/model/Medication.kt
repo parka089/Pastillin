@@ -2,6 +2,8 @@ package com.example.pastillin.domain.model
 
 data class Medication(
     val id: String,
+    val userId: String = "u1",
+    val patientName: String = "",
     val name: String,
     val dose: String,
     val scheduleTime: String,

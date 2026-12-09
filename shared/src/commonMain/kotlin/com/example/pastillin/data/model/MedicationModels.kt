@@ -5,6 +5,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class MedicationDto(
     val id: String,
+    val userId: String = "u1",
+    val patientName: String = "",
     val name: String,
     val dose: String,
     val scheduleTime: String,
@@ -20,6 +22,8 @@ data class MedicationDto(
 @Serializable
 data class MedicationRequest(
     val id: String? = null,
+    val userId: String = "u1",
+    val patientName: String = "",
     val name: String,
     val dose: String,
     val scheduleTime: String,

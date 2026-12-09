@@ -28,11 +28,13 @@ import kotlinx.coroutines.delay
 
 data class MedicationItem(
     val id: String,
+    val userId: String = "u1",
+    val patientName: String = "",
     val name: String,
     val dose: String,
     val scheduleTime: String,
     val frequencyHours: String = "Cada 8 horas",
-    val durationDays: String,
+    val durationDays: String = "7 Días",
     val imageEmoji: String = "💊",
     val photoCaptured: Boolean = true,
     val instructions: String = "Tomar con abundante agua después de los alimentos.",
@@ -679,7 +681,9 @@ fun MainMedicationScreen(
                             val computedFreq = if (newMedScheduleMode == 0) "Hora fija (Diaria)" else "Cada $newIntervalHours horas"
 
                             val newItem = MedicationItem(
-                                id = "m_${LocalUserDataSource.getMedications().size + 1}",
+                                id = "m_${LocalUserDataSource.getMedications(user.id).size + 1}",
+                                userId = user.id,
+                                patientName = user.fullName,
                                 name = newMedName,
                                 dose = newMedDose,
                                 scheduleTime = computedTime,
@@ -689,8 +693,8 @@ fun MainMedicationScreen(
                                 photoCaptured = photoCapturedState && !photoUrlState.isNullOrBlank(),
                                 photoUrl = if (photoCapturedState) photoUrlState else null
                             )
-                            LocalUserDataSource.addMedication(newItem)
-                            medications = LocalUserDataSource.getMedications()
+                            LocalUserDataSource.addMedication(newItem, user.id)
+                            medications = LocalUserDataSource.getMedications(user.id)
 
                             newMedName = ""
                             newMedDose = ""
@@ -714,6 +718,7 @@ fun MainMedicationScreen(
 
     // --- LOCK-SCREEN ALARM MODAL ---
     activeAlarmMed?.let { alarmMed ->
+        val targetPatientName = alarmMed.patientName.ifBlank { user.fullName }
         Dialog(
             onDismissRequest = { /* Prevent accidental dismissal without confirming */ },
             properties = DialogProperties(
@@ -736,7 +741,7 @@ fun MainMedicationScreen(
                         .fillMaxSize()
                         .padding(vertical = 32.dp)
                 ) {
-                    // Alert Header
+                    // Alert Header with explicit Patient Name
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Surface(
                             color = Color.Yellow,
@@ -744,7 +749,7 @@ fun MainMedicationScreen(
                             modifier = Modifier.padding(bottom = 12.dp)
                         ) {
                             Text(
-                                text = "🔔 ALARMA DE MEDICAMENTO 🔔",
+                                text = "🔔 ALARMA PARA: ${targetPatientName.uppercase()}",
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.Black,
@@ -753,8 +758,8 @@ fun MainMedicationScreen(
                         }
 
                         Text(
-                            text = "¡HORA DE TOMAR TU MEDICINA!",
-                            fontSize = 26.sp,
+                            text = "¡HORA DE TOMAR TU MEDICINA, ${targetPatientName.uppercase()}!",
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             textAlign = TextAlign.Center
