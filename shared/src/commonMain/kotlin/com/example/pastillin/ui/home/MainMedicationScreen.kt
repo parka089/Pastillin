@@ -20,6 +20,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.pastillin.data.datasource.LocalUserDataSource
 import com.example.pastillin.domain.audio.getAlarmAudioPlayer
+import com.example.pastillin.domain.camera.rememberCameraLauncher
 import com.example.pastillin.domain.model.User
 
 data class MedicationItem(
@@ -56,6 +57,18 @@ fun MainMedicationScreen(
     var detailModalMed by remember { mutableStateOf<MedicationItem?>(null) }
     var medicationToDelete by remember { mutableStateOf<MedicationItem?>(null) }
 
+    var photoCapturedState by remember { mutableStateOf(false) }
+    var photoUrlState by remember { mutableStateOf<String?>(null) }
+
+    // Camera Launcher for System Camera
+    val launchCamera = rememberCameraLauncher { capturedUri ->
+        if (capturedUri.isNotBlank()) {
+            photoCapturedState = true
+            photoUrlState = capturedUri
+            showCameraDialog = false
+        }
+    }
+
     // Lifecycle Sound Trigger for Alarms
     DisposableEffect(activeAlarmMed) {
         if (activeAlarmMed != null) {
@@ -84,8 +97,6 @@ fun MainMedicationScreen(
 
     var newMedDuration by remember { mutableStateOf("") }
     var selectedEmoji by remember { mutableStateOf("💊") }
-    var photoCapturedState by remember { mutableStateOf(false) }
-    var photoUrlState by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
@@ -372,11 +383,7 @@ fun MainMedicationScreen(
                         modifier = Modifier.padding(bottom = 30.dp)
                     ) {
                         Button(
-                            onClick = {
-                                photoCapturedState = true
-                                photoUrlState = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400"
-                                showCameraDialog = false
-                            },
+                            onClick = { launchCamera() },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676)),
                             shape = CircleShape,
                             modifier = Modifier.size(80.dp)
@@ -485,7 +492,7 @@ fun MainMedicationScreen(
                                 Text("Abre la cámara para tomar la foto del medicamento:", fontSize = 12.sp, color = Color(0xFF5D4037))
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Button(
-                                    onClick = { showCameraDialog = true },
+                                    onClick = { launchCamera() },
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF8F00)),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {
