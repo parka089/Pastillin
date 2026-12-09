@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.pastillin.data.datasource.LocalUserDataSource
+import com.example.pastillin.domain.audio.getAlarmAudioPlayer
 import com.example.pastillin.domain.model.User
 
 data class MedicationItem(
@@ -41,6 +42,9 @@ fun MainMedicationScreen(
     user: User,
     onLogout: () -> Unit
 ) {
+    // Audio Player for Alarms
+    val audioPlayer = remember { getAlarmAudioPlayer() }
+
     // Registered medications initialized from persistent DataSource
     var medications by remember {
         mutableStateOf(LocalUserDataSource.getMedications())
@@ -51,6 +55,16 @@ fun MainMedicationScreen(
     var activeAlarmMed by remember { mutableStateOf<MedicationItem?>(null) }
     var detailModalMed by remember { mutableStateOf<MedicationItem?>(null) }
     var medicationToDelete by remember { mutableStateOf<MedicationItem?>(null) }
+
+    // Lifecycle Sound Trigger for Alarms
+    DisposableEffect(activeAlarmMed) {
+        if (activeAlarmMed != null) {
+            audioPlayer.playAlarmSound()
+        }
+        onDispose {
+            audioPlayer.stopAlarmSound()
+        }
+    }
 
     // Registration Form State
     var newMedName by remember { mutableStateOf("") }
@@ -71,6 +85,7 @@ fun MainMedicationScreen(
     var newMedDuration by remember { mutableStateOf("") }
     var selectedEmoji by remember { mutableStateOf("💊") }
     var photoCapturedState by remember { mutableStateOf(false) }
+    var photoUrlState by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         topBar = {
@@ -359,6 +374,7 @@ fun MainMedicationScreen(
                         Button(
                             onClick = {
                                 photoCapturedState = true
+                                photoUrlState = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400"
                                 showCameraDialog = false
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676)),
@@ -644,7 +660,8 @@ fun MainMedicationScreen(
                                 frequencyHours = computedFreq,
                                 durationDays = if (newMedDuration.isBlank()) "7 Días" else newMedDuration,
                                 imageEmoji = selectedEmoji,
-                                photoCaptured = photoCapturedState
+                                photoCaptured = photoCapturedState && !photoUrlState.isNullOrBlank(),
+                                photoUrl = if (photoCapturedState) photoUrlState else null
                             )
                             LocalUserDataSource.addMedication(newItem)
                             medications = LocalUserDataSource.getMedications()
@@ -653,6 +670,7 @@ fun MainMedicationScreen(
                             newMedDose = ""
                             newMedDuration = ""
                             photoCapturedState = false
+                            photoUrlState = null
                             showAddMedDialog = false
                         }
                     }
