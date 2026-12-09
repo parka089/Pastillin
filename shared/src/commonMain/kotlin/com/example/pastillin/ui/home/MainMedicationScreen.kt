@@ -22,6 +22,9 @@ import com.example.pastillin.data.datasource.LocalUserDataSource
 import com.example.pastillin.domain.audio.getAlarmAudioPlayer
 import com.example.pastillin.domain.camera.rememberCameraLauncher
 import com.example.pastillin.domain.model.User
+import com.example.pastillin.domain.time.getCurrentFormattedTime
+import com.example.pastillin.domain.time.isScheduledTimeMatched
+import kotlinx.coroutines.delay
 
 data class MedicationItem(
     val id: String,
@@ -48,7 +51,7 @@ fun MainMedicationScreen(
 
     // Registered medications initialized from persistent DataSource
     var medications by remember {
-        mutableStateOf(LocalUserDataSource.getMedications())
+        mutableStateOf(LocalUserDataSource.getMedications(user.id))
     }
 
     var showAddMedDialog by remember { mutableStateOf(false) }
@@ -66,6 +69,22 @@ fun MainMedicationScreen(
             photoCapturedState = true
             photoUrlState = capturedUri
             showCameraDialog = false
+        }
+    }
+
+    // Scheduled Alarm Automatic Triggering Engine
+    LaunchedEffect(medications) {
+        while (true) {
+            delay(4000L)
+            if (activeAlarmMed == null && medications.isNotEmpty()) {
+                val nowTimeFormatted = getCurrentFormattedTime()
+                val matchedMed = medications.find { med ->
+                    isScheduledTimeMatched(nowTimeFormatted, med.scheduleTime)
+                }
+                if (matchedMed != null) {
+                    activeAlarmMed = matchedMed
+                }
+            }
         }
     }
 
