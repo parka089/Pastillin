@@ -31,7 +31,8 @@ data class MedicationItem(
     val imageEmoji: String = "💊",
     val photoCaptured: Boolean = true,
     val instructions: String = "Tomar con abundante agua después de los alimentos.",
-    val nextDoseTime: String = "Hoy, 08:00 PM"
+    val nextDoseTime: String = "Hoy, 08:00 PM",
+    val photoUrl: String? = null
 )
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
