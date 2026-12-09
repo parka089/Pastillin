@@ -21,6 +21,8 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.pastillin.data.datasource.LocalUserDataSource
 import com.example.pastillin.domain.model.User
 import com.example.pastillin.util.AlarmSoundPlayer
+import com.example.pastillin.util.CameraLauncher
+import com.example.pastillin.util.getCurrentFormattedTime
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -74,6 +76,27 @@ fun MainMedicationScreen(
     var newMedDuration by remember { mutableStateOf("") }
     var selectedEmoji by remember { mutableStateOf("💊") }
     var photoCapturedState by remember { mutableStateOf(false) }
+
+    // Native Camera Launcher hook
+    val launchNativeCamera = CameraLauncher { photoPath ->
+        if (photoPath != null) {
+            photoCapturedState = true
+        }
+    }
+
+    // Ticker Background Timer: Checks every 5s if programmed medication time matches system time
+    LaunchedEffect(medications) {
+        while (true) {
+            val currentTime = getCurrentFormattedTime()
+            val matchedMed = medications.find { med ->
+                med.scheduleTime.equals(currentTime, ignoreCase = true)
+            }
+            if (matchedMed != null && activeAlarmMed == null) {
+                activeAlarmMed = matchedMed
+            }
+            kotlinx.coroutines.delay(5000)
+        }
+    }
 
     // Play/Stop Audio Alarm Ringtone sound automatically when alarm screen opens/closes
     DisposableEffect(activeAlarmMed) {
@@ -384,8 +407,8 @@ fun MainMedicationScreen(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Button(
                                 onClick = {
-                                    // User confirmed real photo capture: Activate photoCapturedState
-                                    photoCapturedState = true
+                                    // Invokes native hardware camera app directly
+                                    launchNativeCamera()
                                     showCameraDialog = false
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF00E676)),
@@ -497,7 +520,7 @@ fun MainMedicationScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
-                                        onClick = { showCameraDialog = true },
+                                        onClick = { launchNativeCamera() },
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
                                         Text("🔄 Tomar otra foto", fontSize = 12.sp)
@@ -512,7 +535,7 @@ fun MainMedicationScreen(
                                 Text("Abre la cámara para tomar la foto del medicamento:", fontSize = 12.sp, color = Color(0xFF5D4037))
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Button(
-                                    onClick = { showCameraDialog = true },
+                                    onClick = { launchNativeCamera() },
                                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF8F00)),
                                     shape = RoundedCornerShape(10.dp)
                                 ) {

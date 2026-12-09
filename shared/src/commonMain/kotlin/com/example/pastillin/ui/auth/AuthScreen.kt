@@ -69,13 +69,13 @@ fun AuthScreen(
             ) {
                 // App Title & Tagline
                 Text(
-                    text = "💊 Ricardo LE   bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                    text = "💊 Pastillín",
                     fontSize = 34.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF0D47A1)
                 )
                 Text(
-                    text = "Gestión de Medicamentos (Única Cuenta)",
+                    text = "Gestión de Medicamentos (Máximo 2 Cuentas)",
                     fontSize = 14.sp,
                     color = Color(0xFF546E7A)
                 )
@@ -166,26 +166,40 @@ fun AuthScreen(
                     HorizontalDivider()
 
                     Text(
-                        text = "Usuario Registrado (Ktor JSON Backend):",
+                        text = "Cuentas Registradas (Máximo 2 por sistema):",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF546E7A)
                     )
 
-                    FilterChip(
-                        selected = (loginUser == "Ricardo"),
-                        onClick = {
-                            loginUser = "roberto"
-                            loginPass = "roberto123"
-                            authViewModel.clearError()
-                        },
-                        label = { Text("👴 Don Ricardo (Único Usuario)") }
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        FilterChip(
+                            selected = (loginUser == "roberto"),
+                            onClick = {
+                                loginUser = "roberto"
+                                loginPass = "roberto123"
+                                authViewModel.clearError()
+                            },
+                            label = { Text("👴 Cuenta 1: Roberto") }
+                        )
+                        FilterChip(
+                            selected = (loginUser == "maria"),
+                            onClick = {
+                                loginUser = "maria"
+                                loginPass = "maria123"
+                                authViewModel.clearError()
+                            },
+                            label = { Text("👵 Cuenta 2: María") }
+                        )
+                    }
 
                 } else {
                     // --- TAB 2: CREAR CUENTA (DATOS CLÍNICOS) ---
                     Text(
-                        text = "Completa tus datos personales y clínicos:",
+                        text = "Completa tus datos personales y clínicos (Máx 2 cuentas):",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF0D47A1)
