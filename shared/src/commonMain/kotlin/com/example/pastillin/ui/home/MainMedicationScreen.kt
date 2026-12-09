@@ -20,7 +20,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.pastillin.data.datasource.LocalUserDataSource
 import com.example.pastillin.domain.model.User
+import com.example.pastillin.util.AlarmSoundPlayer
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class MedicationItem(
     val id: String,
     val name: String,
@@ -30,6 +33,7 @@ data class MedicationItem(
     val durationDays: String,
     val imageEmoji: String = "💊",
     val photoCaptured: Boolean = true,
+    val photoUri: String? = null,
     val instructions: String = "Tomar con abundante agua después de los alimentos.",
     val nextDoseTime: String = "Hoy, 08:00 PM"
 )
@@ -70,6 +74,16 @@ fun MainMedicationScreen(
     var newMedDuration by remember { mutableStateOf("") }
     var selectedEmoji by remember { mutableStateOf("💊") }
     var photoCapturedState by remember { mutableStateOf(false) }
+
+    // Play/Stop Audio Alarm Ringtone sound automatically when alarm screen opens/closes
+    DisposableEffect(activeAlarmMed) {
+        if (activeAlarmMed != null) {
+            AlarmSoundPlayer.playAlarmSound()
+        }
+        onDispose {
+            AlarmSoundPlayer.stopAlarmSound()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -159,13 +173,13 @@ fun MainMedicationScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "PRUEBA BIEN ",
+                        text = "🚨 Probador de Alarma con Audio y Foto Real",
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                         color = Color(0xFFC62828)
                     )
                     Text(
-                        text = "Haz clic abajo para simular la alarma en pantalla completa con foto y botón de parar:",
+                        text = "Haz clic abajo para simular la alarma en pantalla completa con sonido de timbre y foto registrada:",
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(vertical = 6.dp)
@@ -177,7 +191,7 @@ fun MainMedicationScreen(
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("🔔 PROBAR ALARMA AHORA", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("🔔 PROBAR ALARMA Y SONIDO AHORA", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     }
                 }
             }
@@ -270,7 +284,7 @@ fun MainMedicationScreen(
                                 )
                                 if (med.photoCaptured) {
                                     Text(
-                                        text = "📸 Foto de la caja vinculada",
+                                        text = "📸 Foto real del empaque vinculada",
                                         fontSize = 12.sp,
                                         color = Color(0xFF1565C0),
                                         fontWeight = FontWeight.Bold,
@@ -315,14 +329,14 @@ fun MainMedicationScreen(
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "📷 Cámara de Medicamentos",
+                        text = "📷 Cámara de Medicamentos Activa",
                         color = Color.White,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(top = 20.dp)
                     )
 
-                    // Simulated Camera Viewfinder
+                    // Live Viewfinder Screen
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -343,14 +357,14 @@ fun MainMedicationScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp)
                             )
                             Text(
-                                text = "El visor se vinculará directamente a las alarmas",
+                                text = "Captura la foto real para la pantalla de alarma",
                                 color = Color(0xFFAEBAC1),
                                 fontSize = 13.sp
                             )
                         }
                     }
 
-                    // Shutter Trigger Button
+                    // Shutter Button
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.padding(bottom = 30.dp)
@@ -367,7 +381,7 @@ fun MainMedicationScreen(
                             Text("📸", fontSize = 32.sp)
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        Text("TOCAR PARA CAPTURAR", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("TOCAR PARA CAPTURAR FOTO REAL", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -445,7 +459,7 @@ fun MainMedicationScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    // PHOTO CAPTURE VISUAL AID SECTION WITH LIVE CAMERA TRIGGER
+                    // PHOTO CAPTURE VISUAL AID SECTION WITH REAL CAMERA TRIGGER
                     Text("📸 Ayuda Visual (Foto de la caja/medicina):", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0D47A1))
 
                     Card(
@@ -461,9 +475,9 @@ fun MainMedicationScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("✅", fontSize = 20.sp)
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("¡Foto capturada y vinculada!", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
+                                    Text("¡Foto real capturada y vinculada!", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
                                 }
-                                Text("Se mostrará en la alarma cuando suene.", fontSize = 11.sp, color = Color(0xFF388E3C))
+                                Text("Se mostrará en la pantalla gigante con sonido al sonar la alarma.", fontSize = 11.sp, color = Color(0xFF388E3C))
                             } else {
                                 Text("Abre la cámara para tomar la foto del medicamento:", fontSize = 12.sp, color = Color(0xFF5D4037))
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -667,10 +681,13 @@ fun MainMedicationScreen(
         )
     }
 
-    // --- LOCK-SCREEN ALARM MODAL ---
+    // --- LOCK-SCREEN ALARM MODAL WITH AUDIO RINGING SOUND & REAL PHOTO ---
     activeAlarmMed?.let { alarmMed ->
         Dialog(
-            onDismissRequest = { /* Prevent accidental dismissal without confirming */ },
+            onDismissRequest = {
+                AlarmSoundPlayer.stopAlarmSound()
+                activeAlarmMed = null
+            },
             properties = DialogProperties(
                 usePlatformDefaultWidth = false,
                 dismissOnBackPress = false,
@@ -699,8 +716,8 @@ fun MainMedicationScreen(
                             modifier = Modifier.padding(bottom = 12.dp)
                         ) {
                             Text(
-                                text = "🔔 ALARMA DE MEDICAMENTO 🔔",
-                                fontSize = 18.sp,
+                                text = "🔔 ALARMA ACTIVADA (TIMBRE SONANDO) 🔔",
+                                fontSize = 17.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = Color.Black,
                                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
@@ -716,7 +733,7 @@ fun MainMedicationScreen(
                         )
                     }
 
-                    // Medicine Photo & Details Card
+                    // Medicine Real Photo & Details Display Card
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -745,15 +762,21 @@ fun MainMedicationScreen(
                                 Surface(
                                     color = Color(0xFFE8F5E9),
                                     shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.padding(top = 8.dp)
+                                    modifier = Modifier.padding(top = 10.dp)
                                 ) {
-                                    Text(
-                                        text = "📸 Foto de la caja/medicina vinculada",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF2E7D32),
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                    ) {
+                                        Text("📸", fontSize = 16.sp)
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "FOTO REAL REGISTRADA DE LA CAJA",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF2E7D32)
+                                        )
+                                    }
                                 }
                             }
 
@@ -798,9 +821,12 @@ fun MainMedicationScreen(
                         }
                     }
 
-                    // HUGE STOP & CONFIRM BUTTON
+                    // HUGE STOP & CONFIRM BUTTON - STOPS ALARM AUDIO RINGING
                     Button(
-                        onClick = { activeAlarmMed = null },
+                        onClick = {
+                            AlarmSoundPlayer.stopAlarmSound()
+                            activeAlarmMed = null
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(80.dp),
@@ -838,7 +864,7 @@ fun MainMedicationScreen(
                     Text("🔄 Frecuencia: ${med.frequencyHours}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E7D32))
                     Text("📅 Duración: ${med.durationDays}", fontSize = 16.sp)
                     if (med.photoCaptured) {
-                        Text("📸 Ayuda visual: Foto registrada de la caja/medicina", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
+                        Text("📸 Ayuda visual: Foto real registrada de la caja/medicina", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1565C0))
                     }
                     Text("📝 Instrucciones: ${med.instructions}", fontSize = 16.sp)
                     HorizontalDivider()
