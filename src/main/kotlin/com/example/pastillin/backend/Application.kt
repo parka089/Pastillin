@@ -58,7 +58,8 @@ data class ServerMedicationDto(
     val imageEmoji: String = "💊",
     val photoCaptured: Boolean = true,
     val instructions: String = "Tomar con abundante agua después de los alimentos.",
-    val nextDoseTime: String = "Hoy, 08:00 PM"
+    val nextDoseTime: String = "Hoy, 08:00 PM",
+    val photoUrl: String = ""
 )
 
 @Serializable
@@ -113,6 +114,7 @@ object MedicationsTable : Table("medications") {
     val photoCaptured = bool("photo_captured").default(true)
     val instructions = text("instructions")
     val nextDoseTime = varchar("next_dose_time", 100).default("Hoy, 08:00 PM")
+    val photoUrl = text("photo_url").default("")
 
     override val primaryKey = PrimaryKey(id)
 }
@@ -140,9 +142,9 @@ object BackendUserDatabase {
     val usersList: MutableList<ServerUser> = jsonConfig.decodeFromString<List<ServerUser>>(usersJsonContent).toMutableList()
 
     val medicationsList: MutableList<ServerMedicationDto> = mutableListOf(
-        ServerMedicationDto("m1", "Paracetamol", "1 Pastilla (500mg)", "08:00 AM", "Cada 8 horas", "7 Días", "💊", photoCaptured = true),
-        ServerMedicationDto("m2", "Losartán", "1 Pastilla (50mg)", "10:00 AM", "Hora fija (Diaria)", "30 Días", "⚪", photoCaptured = true),
-        ServerMedicationDto("m3", "Omeprazol", "1 Cápsula (20mg)", "08:00 PM", "Cada 12 horas", "14 Días", "💊", photoCaptured = true)
+        ServerMedicationDto("m1", "Paracetamol", "1 Pastilla (500mg)", "08:00 AM", "Cada 8 horas", "7 Días", "💊", photoCaptured = true, photoUrl = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400"),
+        ServerMedicationDto("m2", "Losartán", "1 Pastilla (50mg)", "10:00 AM", "Hora fija (Diaria)", "30 Días", "⚪", photoCaptured = true, photoUrl = "https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=400"),
+        ServerMedicationDto("m3", "Omeprazol", "1 Cápsula (20mg)", "08:00 PM", "Cada 12 horas", "14 Días", "💊", photoCaptured = true, photoUrl = "https://images.unsplash.com/photo-1550572017-edd951aa8f72?w=400")
     )
 }
 
@@ -212,6 +214,7 @@ object DatabaseFactory {
                     row[photoCaptured] = m.photoCaptured
                     row[instructions] = m.instructions
                     row[nextDoseTime] = m.nextDoseTime
+                    row[photoUrl] = m.photoUrl
                 }
             }
         }
@@ -346,13 +349,41 @@ object DatabaseFactory {
                         imageEmoji = row[MedicationsTable.imageEmoji],
                         photoCaptured = row[MedicationsTable.photoCaptured],
                         instructions = row[MedicationsTable.instructions],
-                        nextDoseTime = row[MedicationsTable.nextDoseTime]
+                        nextDoseTime = row[MedicationsTable.nextDoseTime],
+                        photoUrl = row[MedicationsTable.photoUrl]
                     )
                 }
             }
         } catch (e: Exception) {
             println("⚠️ Error consultando medicamentos en MySQL: ${e.message}")
             BackendUserDatabase.medicationsList
+        }
+    }
+
+    fun getMedicationById(medId: String): ServerMedicationDto? {
+        val inMemory = BackendUserDatabase.medicationsList.find { it.id == medId }
+        if (!isDatabaseConnected) return inMemory
+        return try {
+            transaction {
+                MedicationsTable.selectAll().where { MedicationsTable.id eq medId }.map { row ->
+                    ServerMedicationDto(
+                        id = row[MedicationsTable.id],
+                        name = row[MedicationsTable.name],
+                        dose = row[MedicationsTable.dose],
+                        scheduleTime = row[MedicationsTable.scheduleTime],
+                        frequencyHours = row[MedicationsTable.frequencyHours],
+                        durationDays = row[MedicationsTable.durationDays],
+                        imageEmoji = row[MedicationsTable.imageEmoji],
+                        photoCaptured = row[MedicationsTable.photoCaptured],
+                        instructions = row[MedicationsTable.instructions],
+                        nextDoseTime = row[MedicationsTable.nextDoseTime],
+                        photoUrl = row[MedicationsTable.photoUrl]
+                    )
+                }.singleOrNull() ?: inMemory
+            }
+        } catch (e: Exception) {
+            println("⚠️ Error consultando medicamento por ID en MySQL: ${e.message}")
+            inMemory
         }
     }
 
@@ -374,6 +405,7 @@ object DatabaseFactory {
                     row[photoCaptured] = med.photoCaptured
                     row[instructions] = med.instructions
                     row[nextDoseTime] = med.nextDoseTime
+                    row[photoUrl] = med.photoUrl
                 }
             }
             true
@@ -494,9 +526,23 @@ fun Application.module() {
             }
         }
 
-        // --- ENDPOINTS DE MEDICAMENTOS CON PERSISTENCIA MYSQL / MEMORIA ---
+        // --- ENDPOINTS DE MEDICAMENTOS CON PERSISTENCIA MYSQL / MEMORIA Y SOPORTE DE FOTO REAL ---
         get("/api/v1/medications") {
             call.respond(DatabaseFactory.getAllMedications())
+        }
+
+        get("/api/v1/medications/{id}") {
+            val idParam = call.parameters["id"]
+            if (idParam != null) {
+                val med = DatabaseFactory.getMedicationById(idParam)
+                if (med != null) {
+                    call.respond(HttpStatusCode.OK, med)
+                } else {
+                    call.respond(HttpStatusCode.NotFound, mapOf("error" to "Medicamento no encontrado"))
+                }
+            } else {
+                call.respond(HttpStatusCode.BadRequest, mapOf("error" to "ID no especificado"))
+            }
         }
 
         post("/api/v1/medications") {
@@ -516,4 +562,3 @@ fun Application.module() {
         }
     }
 }
- //hola bola

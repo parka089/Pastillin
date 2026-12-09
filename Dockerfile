@@ -2,7 +2,7 @@
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /app
 COPY . .
-RUN chmod +x ./gradlew && ./gradlew installDist -x test --no-daemon
+RUN chmod +x ./gradlew && ./gradlew installDist -x test --no-daemon -Pproduction
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app

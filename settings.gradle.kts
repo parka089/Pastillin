@@ -31,6 +31,11 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-include(":androidApp")
-include(":desktopApp")
+val isProduction = providers.gradleProperty("production").isPresent
+
 include(":shared")
+
+if (!isProduction) {
+    include(":androidApp")
+    include(":desktopApp")
+}
