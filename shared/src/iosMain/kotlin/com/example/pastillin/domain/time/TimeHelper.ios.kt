@@ -15,3 +15,5 @@ actual fun getCurrentFormattedTime(): String {
     val time24 = formatter24.stringFromDate(now)
     return "$time12 | $time24"
 }
+
+actual fun getCurrentTimeMs(): Long = (NSDate().timeIntervalSince1990 * 1000).toLong()

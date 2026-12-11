@@ -23,6 +23,8 @@ import com.example.pastillin.domain.audio.getAlarmAudioPlayer
 import com.example.pastillin.domain.camera.rememberCameraLauncher
 import com.example.pastillin.domain.model.User
 import com.example.pastillin.domain.time.getCurrentFormattedTime
+import com.example.pastillin.domain.time.getCurrentTimeMs
+import com.example.pastillin.domain.time.getRemainingTreatmentInfo
 import com.example.pastillin.domain.time.isScheduledTimeMatched
 import kotlinx.coroutines.delay
 
@@ -39,8 +41,16 @@ data class MedicationItem(
     val photoCaptured: Boolean = true,
     val instructions: String = "Tomar con abundante agua después de los alimentos.",
     val nextDoseTime: String = "Hoy, 08:00 PM",
-    val photoUrl: String? = null
+    val photoUrl: String? = null,
+    val startDateTimestamp: Long = getCurrentTimeMs()
 )
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@Composable
+    } else {
+        "🔴 Tratamiento Concluido"
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -61,6 +71,7 @@ fun MainMedicationScreen(
     var activeAlarmMed by remember { mutableStateOf<MedicationItem?>(null) }
     var detailModalMed by remember { mutableStateOf<MedicationItem?>(null) }
     var medicationToDelete by remember { mutableStateOf<MedicationItem?>(null) }
+    var showDeleteAccountDialog by remember { mutableStateOf(false) }
 
     var photoCapturedState by remember { mutableStateOf(false) }
     var photoUrlState by remember { mutableStateOf<String?>(null) }
@@ -192,6 +203,16 @@ fun MainMedicationScreen(
                     if (user.emergencyContact.isNotBlank()) {
                         Text("📞 Contacto Emergencia: ${user.emergencyContact}", fontSize = 14.sp, color = Color(0xFF2E7D32), fontWeight = FontWeight.Bold)
                     }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { showDeleteAccountDialog = true },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC62828)),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Text("🗑️ ELIMINAR ESTA CUENTA DE USUARIO", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
                 }
             }
 
@@ -311,7 +332,7 @@ fun MainMedicationScreen(
                                     color = Color(0xFF546E7A)
                                 )
                                 Text(
-                                    text = "🔄 ${med.frequencyHours} | 📅 ${med.durationDays}",
+                                    text = "🔄 ${med.frequencyHours} | ${getRemainingTreatmentInfo(med.durationDays, med.startDateTimestamp)}",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = Color(0xFF2E7D32)
@@ -651,10 +672,24 @@ fun MainMedicationScreen(
                         }
                     }
 
+                    Text("📅 Duración del Tratamiento (Selecciona una opción):", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0D47A1))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    ) {
+                        listOf("3 Días", "5 Días", "7 Días", "10 Días", "14 Días", "30 Días", "Tratamiento Continuo").forEach { preset ->
+                            FilterChip(
+                                selected = (newMedDuration == preset),
+                                onClick = { newMedDuration = preset },
+                                label = { Text(preset, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                            )
+                        }
+                    }
+
                     OutlinedTextField(
                         value = newMedDuration,
                         onValueChange = { newMedDuration = it },
-                        label = { Text("Duración del tratamiento (ej: 10 Días)") },
+                        label = { Text("O especifica la duración (ej: 10 Días)") },
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -710,6 +745,34 @@ fun MainMedicationScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showAddMedDialog = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
+    }
+
+    // --- DELETE ACCOUNT CONFIRMATION DIALOG ---
+    if (showDeleteAccountDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteAccountDialog = false },
+            title = { Text("🗑️ Eliminar Cuenta de Usuario", fontWeight = FontWeight.Bold, color = Color(0xFFC62828)) },
+            text = {
+                Text("¿Estás seguro de que deseas eliminar la cuenta de '${user.fullName}'? Esta acción borrará la cuenta y sus medicamentos asociados, permitiendo registrar un nuevo usuario en la app.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        LocalUserDataSource.deleteUser(user.id)
+                        showDeleteAccountDialog = false
+                        onLogout()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828))
+                ) {
+                    Text("Sí, Eliminar Mi Cuenta", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteAccountDialog = false }) {
                     Text("Cancelar")
                 }
             }

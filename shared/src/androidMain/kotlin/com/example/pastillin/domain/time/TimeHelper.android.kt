@@ -12,3 +12,5 @@ actual fun getCurrentFormattedTime(): String {
     val time24 = sdf24.format(now)
     return "$time12 | $time24"
 }
+
+actual fun getCurrentTimeMs(): Long = System.currentTimeMillis()

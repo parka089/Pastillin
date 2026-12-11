@@ -50,6 +50,8 @@ data class ServerUser(
 @Serializable
 data class ServerMedicationDto(
     val id: String,
+    val userId: String = "u1",
+    val patientName: String = "",
     val name: String,
     val dose: String,
     val scheduleTime: String,
@@ -105,6 +107,8 @@ object UsersTable : Table("users") {
 
 object MedicationsTable : Table("medications") {
     val id = varchar("id", 64)
+    val userId = varchar("user_id", 64).default("u1")
+    val patientName = varchar("patient_name", 255).default("")
     val name = varchar("name", 255)
     val dose = varchar("dose", 255)
     val scheduleTime = varchar("schedule_time", 100)
@@ -142,9 +146,9 @@ object BackendUserDatabase {
     val usersList: MutableList<ServerUser> = jsonConfig.decodeFromString<List<ServerUser>>(usersJsonContent).toMutableList()
 
     val medicationsList: MutableList<ServerMedicationDto> = mutableListOf(
-        ServerMedicationDto("m1", "Paracetamol", "1 Pastilla (500mg)", "08:00 AM", "Cada 8 horas", "7 Días", "💊", photoCaptured = true, photoUrl = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400"),
-        ServerMedicationDto("m2", "Losartán", "1 Pastilla (50mg)", "10:00 AM", "Hora fija (Diaria)", "30 Días", "⚪", photoCaptured = true, photoUrl = "https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=400"),
-        ServerMedicationDto("m3", "Omeprazol", "1 Cápsula (20mg)", "08:00 PM", "Cada 12 horas", "14 Días", "💊", photoCaptured = true, photoUrl = "https://images.unsplash.com/photo-1550572017-edd951aa8f72?w=400")
+        ServerMedicationDto("m1", "u1", "Don Roberto Pérez", "Paracetamol", "1 Pastilla (500mg)", "08:00 AM", "Cada 8 horas", "7 Días", "💊", photoCaptured = true, photoUrl = "https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400"),
+        ServerMedicationDto("m2", "u1", "Don Roberto Pérez", "Losartán", "1 Pastilla (50mg)", "10:00 AM", "Hora fija (Diaria)", "30 Días", "⚪", photoCaptured = true, photoUrl = "https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=400"),
+        ServerMedicationDto("m3", "u1", "Don Roberto Pérez", "Omeprazol", "1 Cápsula (20mg)", "08:00 PM", "Cada 12 horas", "14 Días", "💊", photoCaptured = true, photoUrl = "https://images.unsplash.com/photo-1550572017-edd951aa8f72?w=400")
     )
 }
 
@@ -205,6 +209,8 @@ object DatabaseFactory {
             BackendUserDatabase.medicationsList.forEach { m ->
                 MedicationsTable.insert { row ->
                     row[id] = m.id
+                    row[userId] = m.userId
+                    row[patientName] = m.patientName
                     row[name] = m.name
                     row[dose] = m.dose
                     row[scheduleTime] = m.scheduleTime
@@ -334,6 +340,22 @@ object DatabaseFactory {
         }
     }
 
+    fun deleteUser(userId: String): Boolean {
+        BackendUserDatabase.usersList.removeAll { it.id == userId }
+        BackendUserDatabase.medicationsList.removeAll { it.userId == userId }
+        if (!isDatabaseConnected) return true
+        return try {
+            transaction {
+                MedicationsTable.deleteWhere { MedicationsTable.userId eq userId }
+                UsersTable.deleteWhere { UsersTable.id eq userId }
+            }
+            true
+        } catch (e: Exception) {
+            println("⚠️ Error eliminando usuario en MySQL: ${e.message}")
+            false
+        }
+    }
+
     fun getAllMedications(): List<ServerMedicationDto> {
         if (!isDatabaseConnected) return BackendUserDatabase.medicationsList
         return try {
@@ -341,6 +363,8 @@ object DatabaseFactory {
                 MedicationsTable.selectAll().map { row ->
                     ServerMedicationDto(
                         id = row[MedicationsTable.id],
+                        userId = row[MedicationsTable.userId],
+                        patientName = row[MedicationsTable.patientName],
                         name = row[MedicationsTable.name],
                         dose = row[MedicationsTable.dose],
                         scheduleTime = row[MedicationsTable.scheduleTime],
@@ -368,6 +392,8 @@ object DatabaseFactory {
                 MedicationsTable.selectAll().where { MedicationsTable.id eq medId }.map { row ->
                     ServerMedicationDto(
                         id = row[MedicationsTable.id],
+                        userId = row[MedicationsTable.userId],
+                        patientName = row[MedicationsTable.patientName],
                         name = row[MedicationsTable.name],
                         dose = row[MedicationsTable.dose],
                         scheduleTime = row[MedicationsTable.scheduleTime],
@@ -396,6 +422,8 @@ object DatabaseFactory {
             transaction {
                 MedicationsTable.insert { row ->
                     row[id] = med.id
+                    row[userId] = med.userId
+                    row[patientName] = med.patientName
                     row[name] = med.name
                     row[dose] = med.dose
                     row[scheduleTime] = med.scheduleTime
@@ -465,6 +493,16 @@ fun Application.module() {
             call.respond(DatabaseFactory.getAllUsers())
         }
 
+        delete("/api/v1/users/{id}") {
+            val idParam = call.parameters["id"]
+            if (idParam != null) {
+                DatabaseFactory.deleteUser(idParam)
+                call.respond(HttpStatusCode.OK, mapOf("status" to "deleted", "id" to idParam))
+            } else {
+                call.respond(HttpStatusCode.BadRequest, mapOf("error" to "ID de usuario no especificado"))
+            }
+        }
+
         post("/api/v1/login") {
             val req = call.receive<ServerLoginRequest>()
             val matchedUser = DatabaseFactory.findUserByUsername(req.username)
@@ -491,6 +529,18 @@ fun Application.module() {
 
         post("/api/v1/register") {
             val req = call.receive<ServerRegisterRequest>()
+            val currentUsersCount = DatabaseFactory.getAllUsers().size
+            if (currentUsersCount >= 2) {
+                call.respond(
+                    HttpStatusCode.BadRequest,
+                    ServerAuthResponse(
+                        success = false,
+                        errorMessage = "Se ha alcanzado el límite máximo de 2 cuentas simultáneas. Elimina una cuenta existente para poder registrar una nueva."
+                    )
+                )
+                return@post
+            }
+
             val existing = DatabaseFactory.findUserByUsername(req.username)
 
             if (existing != null) {
@@ -528,7 +578,13 @@ fun Application.module() {
 
         // --- ENDPOINTS DE MEDICAMENTOS CON PERSISTENCIA MYSQL / MEMORIA Y SOPORTE DE FOTO REAL ---
         get("/api/v1/medications") {
-            call.respond(DatabaseFactory.getAllMedications())
+            val userIdParam = call.request.queryParameters["userId"]
+            val list = DatabaseFactory.getAllMedications()
+            if (!userIdParam.isNullOrBlank()) {
+                call.respond(list.filter { it.userId == userIdParam })
+            } else {
+                call.respond(list)
+            }
         }
 
         get("/api/v1/medications/{id}") {
