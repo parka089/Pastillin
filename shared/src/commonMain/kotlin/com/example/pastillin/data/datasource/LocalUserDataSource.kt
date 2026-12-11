@@ -60,6 +60,11 @@ object LocalUserDataSource {
         return true
     }
 
+    fun deleteUser(userId: String) {
+        mutableUsersList.removeAll { it.id == userId }
+        userMedicationsMap.remove(userId)
+    }
+
     fun getMedications(userId: String = "u1"): List<MedicationItem> {
         val userList = userMedicationsMap[userId]
         if (userList != null) return userList.toList()

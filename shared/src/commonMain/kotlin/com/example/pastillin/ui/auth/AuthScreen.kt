@@ -14,6 +14,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.pastillin.data.datasource.LocalUserDataSource
+import com.example.pastillin.data.model.UserDto
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -23,7 +25,11 @@ fun AuthScreen(
 ) {
     val uiState by authViewModel.uiState.collectAsState()
 
-    var selectedTab by remember { mutableStateOf(0) } // 0 = Login, 1 = Register
+    var selectedTab by remember { mutableStateOf(0) } // 0 = Login, 1 = Register, 2 = Eliminar Cuentas
+
+    // Registered users list for quick access and deletion
+    var registeredUsers by remember { mutableStateOf(LocalUserDataSource.getUsers()) }
+    var userToDelete by remember { mutableStateOf<UserDto?>(null) }
 
     // Login Form Fields
     var loginUser by remember { mutableStateOf("roberto") }
@@ -55,7 +61,7 @@ fun AuthScreen(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 500.dp),
+                .widthIn(max = 520.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
             shape = RoundedCornerShape(24.dp)
@@ -75,12 +81,12 @@ fun AuthScreen(
                     color = Color(0xFF0D47A1)
                 )
                 Text(
-                    text = "Gestión de Medicamentos (Única Cuenta)",
-                    fontSize = 14.sp,
+                    text = "Gestión de Medicamentos (Máximo 2 Cuentas)",
+                    fontSize = 13.sp,
                     color = Color(0xFF546E7A)
                 )
 
-                // Tab Row for Switching between Login & Registration
+                // 3 TABS: Iniciar Sesión | Crear Cuenta | Eliminar Cuentas
                 TabRow(
                     selectedTabIndex = selectedTab,
                     containerColor = Color(0xFFE3F2FD),
@@ -90,17 +96,28 @@ fun AuthScreen(
                         selected = selectedTab == 0,
                         onClick = {
                             selectedTab = 0
+                            registeredUsers = LocalUserDataSource.getUsers()
                             authViewModel.clearError()
                         },
-                        text = { Text("Iniciar Sesión", fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+                        text = { Text("Iniciar Sesión", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
                     )
                     Tab(
                         selected = selectedTab == 1,
                         onClick = {
                             selectedTab = 1
+                            registeredUsers = LocalUserDataSource.getUsers()
                             authViewModel.clearError()
                         },
-                        text = { Text("Crear Cuenta", fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+                        text = { Text("Crear Cuenta", fontWeight = FontWeight.Bold, fontSize = 13.sp) }
+                    )
+                    Tab(
+                        selected = selectedTab == 2,
+                        onClick = {
+                            selectedTab = 2
+                            registeredUsers = LocalUserDataSource.getUsers()
+                            authViewModel.clearError()
+                        },
+                        text = { Text("🗑️ Eliminar", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFC62828)) }
                     )
                 }
 
@@ -166,24 +183,61 @@ fun AuthScreen(
                     HorizontalDivider()
 
                     Text(
-                        text = "Usuario Registrado (Ktor JSON Backend):",
+                        text = "Cuentas Registradas en el Sistema (Selección Rápida):",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color(0xFF546E7A)
                     )
 
-                    FilterChip(
-                        selected = (loginUser == "roberto"),
-                        onClick = {
-                            loginUser = "roberto"
-                            loginPass = "roberto123"
-                            authViewModel.clearError()
-                        },
-                        label = { Text("👴 Don Roberto (Único Usuario)") }
-                    )
+                    registeredUsers.forEach { u ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFE8F5E9)),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .padding(12.dp)
+                                    .fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("👤 ${u.fullName}", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color(0xFF1B5E20))
+                                    Text("(@${u.username}) | Clave: ${u.passwordHash}", fontSize = 11.sp, color = Color(0xFF2E7D32))
+                                }
+                                Button(
+                                    onClick = {
+                                        loginUser = u.username
+                                        loginPass = u.passwordHash
+                                        authViewModel.login(u.username, u.passwordHash)
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Text("ENTRAR", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
 
-                } else {
+                } else if (selectedTab == 1) {
                     // --- TAB 2: CREAR CUENTA (DATOS CLÍNICOS) ---
+                    if (registeredUsers.size >= 2) {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3E0)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "⚠️ Límite de 2 cuentas alcanzado. Elimina una cuenta existente en la pestaña '🗑️ Eliminar' para registrar un nuevo usuario.",
+                                color = Color(0xFFE65100),
+                                modifier = Modifier.padding(12.dp),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
                     Text(
                         text = "Completa tus datos personales y clínicos:",
                         fontSize = 13.sp,
@@ -230,17 +284,18 @@ fun AuthScreen(
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp)
                         )
+                    }
 
                     Text("🩸 Tipo de Sangre (Selecciona una opción):", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFC62828))
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        listOf("O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-").forEach { bType ->
+                        listOf("O+", "O-", "A+", "A-", "B+", "B-", "AB+").forEach { bType ->
                             FilterChip(
                                 selected = (regBloodType == bType),
                                 onClick = { regBloodType = bType },
-                                label = { Text(bType, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                                label = { Text(bType, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                             )
                         }
                     }
@@ -299,7 +354,7 @@ fun AuthScreen(
                                 emergencyContact = regEmergencyContact
                             )
                         },
-                        enabled = uiState !is AuthUiState.Loading,
+                        enabled = uiState !is AuthUiState.Loading && registeredUsers.size < 2,
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -309,11 +364,86 @@ fun AuthScreen(
                         if (uiState is AuthUiState.Loading) {
                             CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White)
                         } else {
-                            Text("CREAR MI CUENTA Y CONTINUAR", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text("CREAR MI CUENTA Y CONTINUAR", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
+                } else {
+                    // --- TAB 3: ELIMINAR CUENTAS DE USUARIO ---
+                    Text(
+                        text = "🗑️ Gestión y Eliminación de Cuentas:",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFC62828)
+                    )
+                    Text(
+                        text = "Selecciona la cuenta que deseas borrar para liberar espacio en el sistema:",
+                        fontSize = 12.sp,
+                        color = Color(0xFF546E7A)
+                    )
+
+                    if (registeredUsers.isEmpty()) {
+                        Text("No hay cuentas registradas actualmente.", fontSize = 13.sp, color = Color(0xFF78909C))
+                    } else {
+                        registeredUsers.forEach { u ->
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = Color(0xFFFFEBEE)),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEF9A9A)),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .padding(14.dp)
+                                        .fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("👤 ${u.fullName}", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = Color(0xFFB71C1C))
+                                        Text("Usuario: @${u.username}", fontSize = 12.sp, color = Color(0xFFC62828))
+                                    }
+                                    Button(
+                                        onClick = { userToDelete = u },
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828)),
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text("🗑️ ELIMINAR", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    // --- CONFIRMATION DIALOG FOR ACCOUNT DELETION ---
+    userToDelete?.let { u ->
+        AlertDialog(
+            onDismissRequest = { userToDelete = null },
+            title = { Text("🗑️ Eliminar Cuenta de Usuario", fontWeight = FontWeight.Bold, color = Color(0xFFC62828)) },
+            text = {
+                Text("¿Estás seguro de que deseas eliminar permanentemente la cuenta de '${u.fullName}' (@${u.username})? Esta acción eliminará la cuenta y todos sus medicamentos, permitiendo registrar un nuevo usuario.")
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        LocalUserDataSource.deleteUser(u.id)
+                        registeredUsers = LocalUserDataSource.getUsers()
+                        userToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828))
+                ) {
+                    Text("Sí, Eliminar Cuenta", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { userToDelete = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }
